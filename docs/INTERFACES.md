@@ -1,6 +1,6 @@
 # Frozen interfaces I0–I5
 
-**Frozen by Wave 0, 20 December 2026, revision 3; W0-D2-1 and the change rulings CR-1 applied** (CR-1, WORKSTREAMS.md: I1 log ids, entropy failure and KeyGen roles; I2 fallible preparation, `CsrError`, issuer binding and `issue_by_*`; I3 HTTP error responses; I4 `sign_actions`. I3 TLS client (3) reads "admitted" plaintexts; `LOG_LIMIT` prose; I2 `validate_server` log framing and `LogFull`, below). **CR-9 applied** after the final reviews: I2 preparation as built, `assemble`'s scope and `issue_by_*`'s two-sided binding (rattle-pki `1b15d58`); I4 and F's signer. Revision 2 followed Astra's Wave 0 review
+**Frozen by Wave 0, 20 December 2026, revision 3; W0-D2-1 and the change rulings CR-1 applied** (CR-1, WORKSTREAMS.md: I1 log ids, entropy failure and KeyGen roles; I2 fallible preparation, `CsrError`, issuer binding and `issue_by_*`; I3 HTTP error responses; I4 `sign_actions`. I3 TLS client (3) reads "admitted" plaintexts; `LOG_LIMIT` prose; I2 `validate_server` log framing and `LogFull`, below). **CR-9 applied** after the final reviews: I2 preparation as built, `assemble`'s scope and `issue_by_*`'s two-sided binding (rattle-pki `1b15d58`); I4 and F's signer. **CR-10 applied** after the re-review: what F proves of authentication refusals, and I5 schema v3. Revision 2 followed Astra's Wave 0 review
 (REVIEWS.md, W0-R1). Revision 3 followed its re-review (W0-R2) and adds four things:
 
 - per-operation `CryptoLog`s with exact list equations;
@@ -48,7 +48,7 @@ these.
 | I2 PKI | B, `rattle-pki` | A, D2 (`validate_server`), F (bootstrap, CSR building, enrollment checks) |
 | I3 engines | E (HTTP/1.1), D2 (TLS), F (adapter, health driver) | F |
 | I4 ACME model | A, `rattle-cat/acme` | F (binding, signer, dispatcher, evidence) |
-| I5 evidence | F, `rattle-cat` (schema v2 since CR-8, and the launcher) | the harness and the final review |
+| I5 evidence | F, `rattle-cat` (schema v3 since CR-10, and the launcher) | the harness and the final review |
 | D1 record and key schedule | D1, `rattle-tls` (`docs/PLAN.md`) | D2 only. It must satisfy PROFILE.md. |
 
 **Abstract types before providers land.** A and others use their own local abstract types
@@ -603,8 +603,15 @@ deliverable is that table, reviewed by Astra.
      newAccount), then the signature;
   4. the typed payload decode.
 
-  A refusal at any step reaches no transition (proved), and every response carries one fresh
-  nonce. The ordered error table is in ACME.md.
+  The ordered error table is in ACME.md. **What is proved (CR-10).** A refusal returned as
+  `Response(_, Refused _)` leaves A's state, the signer, the configuration and the transition
+  counter unchanged (`refused`), and that path crosses no boundary item (`quiet`, as do the
+  directory, newNonce and an injected fault). Credit is ordered: CSR verification and
+  transitions are credited only after authentication (`ordered`). Every returned
+  non-directory response has exactly one `Replay-Nonce` field (a field count). **Open:** that
+  every authentication refusal, `Dropped` after a failed nonce draw included, reaches no
+  transition, the nonce value's relation to the issued nonce, and the full dispatch trace (the
+  dispatcher run invariant, rattle-cat README).
 - **The dispatcher.** It produces exactly one logical response per dispatch, with one
   finalization path that adds `Replay-Nonce`.
 - **The signer.**
@@ -645,7 +652,7 @@ identification.
 
 ## I5. Evidence
 
-The machine-checkable schema (v2 since CR-8, rattle-cat `evidence/SCHEMA-V2.md`; v1 was revised before first use in Wave 0 revision 2) and the
+The machine-checkable schema (v3 since CR-10: CR-9 changed required fields, so v2 is not reused; v2 was CR-8's, rattle-cat `evidence/SCHEMA-V2.md`; v1 was revised before first use in Wave 0 revision 2) and the
 validator are in `rattle-cat/evidence/`. The launcher that produces integration evidence is
 `rattle-cat/acceptance/run.py --provider command`.
 
