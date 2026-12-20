@@ -15,7 +15,7 @@ answers, the default stated here applies.
    origin-form only; no chunked; client refuses 1xx; strict PEM receipt). Accepted as the
    plan's declared *test subset* ("call the initial implementation a test subset … do not claim
    full ACME or TLS conformance"), provided each is listed in PROFILE.md's deviation registry and
-   in every README's claims. Owner confirmation requested; work proceeds on this basis.
+   in every README's claims. **Confirmed by Mike, 20 Dec 2026:** accepted as the declared phase-1 test subset.
 4. **Publishing** anything (including SHA-256 into rattle-sha2 `main`): owner. Stays local, on a
    branch/worktree.
 5. **ratgnix / rattle-web:** unchanged — read for ideas only; no derived code in releasable trees.
