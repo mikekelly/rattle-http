@@ -36,11 +36,29 @@ each is reversible. None changes a running workstream's code except F's error ma
   (RFC 8555 §6.2: `jwk` only on newAccount, `kid` elsewhere) as `400 malformed`, before the
   account lookup and after row 9's url check — the position INTERFACES' F section already
   gives it. C returns `Refused(WrongKeyForm)`, decided through `KeyLookup::expects_jwk`.
-- **C-CR3 (PROFILE.md "Deviations"; affects F's evidence registry).** The JOSE profile's closed
-  member sets (envelope exactly three members; header exactly four; the AKP jwk exactly
-  `kty`/`alg`/`pub`) refuse members that RFC 7515 §4 and RFC 7517 §4 let a recipient ignore.
-  PROFILE already states these restrictions; C asks whether they also need deviation
-  identifiers (e.g. D-J1) in the registry. No code change either way.
+- **C-CR3 (PROFILE.md "Deviations"; affects F's evidence registry; strengthened after C-R2
+  finding 10).** The profile's closed member sets refuse members that the RFCs **require** a
+  recipient to ignore: RFC 7515 §4 (unrecognised non-critical header parameters), §7.2.1–7.2.2
+  (other members of the flattened JSON serialization) and RFC 7517 §4 (unrecognised JWK members).
+  Proposed: a deviation identifier **D-J1** "Closed JOSE member sets: the envelope exactly
+  `protected`/`payload`/`signature`, the protected header exactly `alg`/`nonce`/`url` and one of
+  `jwk`/`kid`, the AKP `jwk` exactly `kty`/`alg`/`pub`; any other member is refused (rows 7–8)",
+  in PROFILE's registry and F's evidence. Acceptance behaviour unchanged.
+- **C-CR4 (INTERFACES.md F's `authenticate` step 2; ACME.md row 4; affects F; C-R2 finding 3).**
+  State exactly when the protected header — and so the nonce — is identified: the body is at most
+  32,768 bytes and is a document of the bounded JSON subset (PROFILE "JOSE profile", JSON bullet)
+  whose value is an object with a `protected` member that is a string, canonical base64url of at
+  most 4,096 bytes, whose bytes are a document of the subset that is an object. So a defect
+  **outside** `protected` that the subset refuses (a duplicate member name anywhere, a number, an
+  over-long string, invalid UTF-8, a depth/size limit, trailing bytes) prevents identification:
+  `400 malformed`, no nonce invalidated. Defects the subset accepts (extra or non-string envelope
+  members, a bad `alg`/`jwk`, header shape, url, key form) do not: the nonce is identified and
+  invalidated, then rows 6–11 decide. Why: one bounded parser decides both, so F's nonce handling
+  and C's verdict cannot disagree (twin theorem `unreadable-unparseable`); a duplicate member makes
+  "the" protected header ambiguous; a nonce left unconsumed by a refused request stays
+  single-use. The alternative (a second, lenient outer parser) is not proposed. F should add
+  integration cases: duplicate `payload` with a valid header (nonce not consumed), extra
+  `header` member (nonce consumed, `malformed`), bad `alg` (nonce consumed, row 6).
 - **C-note (for F, no frozen change; spellings).** `jose_jws::verify_jws<K: KeyLookup>(log,
   body, expected_url, keys) -> Result<JwsVerified, JwsError>`, with `JwsError = Refused(Refusal)
   | LogFull | BadSignature` and `Refusal = Unreadable | BadSignatureAlgorithm | BadPublicKey |
@@ -58,6 +76,15 @@ each is reversible. None changes a running workstream's code except F's error ma
   The 2-certificate chain check after `jose_pem::decode_chain` is F's. SHA-256 for
   fingerprints: rattle-sha2 branch `sha256` (`bdeba18`), `sha2::sha256(data, out)` with
   `requires length data ≤ 2^61 − 1`, proved (H-SHA256 can move to Proved for one-shot SHA-256).
+  **Refinement of INTERFACES' `JwsVerified` (C-R2 finding 5).** `JwsVerified` carries no body
+  and no ghost `ok`, and `ProtectedHeader` no `alg` field (only `ML-DSA-65` is accepted). F
+  obtains the frozen invariant from `verify_jws`'s `ok` clause for the very `body` it passed —
+  `verdict body url accounts expects ≡ Ok (c, k)`, `decode body ≡ Some (header, payload)`, the
+  url, `entry ≡ length log.old` and the exact appended entry — and from the twin lemmas in
+  rattle-jose `jws/lemmas/Accepts.antt` (`verdict-parts`, `check-accepts` (gives `Accepts body`),
+  `check-alg` (the received `alg` is the string ML-DSA-65), `resolve-key` (the key is the
+  header's selection)). F keeps that `body` as the ghost witness when it builds
+  `AuthenticatedRequest`.
 
 **CR-5 (20 Dec, about 19:35 UTC): B-CR9 approved as built** (rattle-pki `ef67e27`, `pki/` only,
 additive; outside D2's build closure). F's signer calls `issue_by_intermediate` and reads
