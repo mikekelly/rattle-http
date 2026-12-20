@@ -270,3 +270,19 @@ the RFC 9964 JWS is checked through the I1 wrapper and refused by the profile ve
 three thumbprints by hashlib (8); C-CR1 and C-CR3 proposed. **Not re-reviewed:** revision 2 had no
 second Astra pass; the conformance review at hand-off covers it.
 
+
+## C-R2: Astra 6.3 (high), conformance review of rattle-jose (workstream C) and rattle-sha2 `sha256`
+
+**What was reviewed.** A clean snapshot of `rattle-jose@6edd051` and rattle-sha2 branch
+`sha256@bdeba18`, against this repository at `8d2d303`. **The run:**
+`/home/ubuntu/code/rattle/logs/astra-jose-conformance/`, read-only per CONVENTIONS.md.
+
+**Verdict:** "Does not conform" at `6edd051`: three blocking gaps — the nonce lemmas and the JWS
+planted bugs were claimed but not yet committed at that revision (both since landed), and R4's
+scope: a body outside the bounded JSON subset identifies no nonce, which Astra asks to be ruled
+on rather than called a spelling. Astra found `verify_jws`'s successful-return contract sound
+(O1 and O2 above the wrapper adequately expressed; no vacuous clause, other body or earlier
+entry) and SHA-256 conforming (recommends promoting H-SHA256 for the bounded one-shot contract).
+**Disposition:** rattle-jose `docs/REVIEWS.md` ("C-R2"): findings 1, 2, 4–11 fixed in
+rattle-jose; finding 3 proposed as **C-CR4** and finding 10 as **C-CR3 / D-J1** (WORKSTREAMS.md,
+`0da3bdb`). **Not re-reviewed.**
