@@ -69,9 +69,12 @@ revision 2, §13). None blocks a running workstream.
   TBS to the `IssuerInfo` it was prepared under, and its `issue_by_*` record the signing key's
   public key. B does not yet prove that the signing key is the key whose identifier the
   `IssuerInfo` carries. Proposed split: B adds the issuer's public key to `IssuerInfo` and
-  requires `k.public ≡ issuer.public` in `issue_by_*` (next B session); until then it is an
-  explicit F obligation that the signer pairs each key with its own `IssuerInfo` (a mismatch is
-  caught by `validate_server`: AKI ≠ SKI or `BadSignature`, never accepted).
+  requires `k.public ≡ issuer.public` in `issue_by_*` (in progress; Astra B-R3 finding 1).
+  Until it lands it is an explicit F obligation that the signer pairs each key with its own
+  `IssuerInfo`. **Correction (B-R3):** a mismatch is *not* always caught by `validate_server`:
+  an intermediate prepared with the right root Name but another key's identifier and signed by
+  the real root key validates, because I2 does not compare the intermediate's AKI with the
+  anchor. The binding must be proved, not left to validation.
 - **B-CR7 (PROFILE.md "Deviations", X.509; extends B-CR2; affects all; B-R2 finding 14).** Also
   declare, as accepted-input restrictions of the validator: CN attribute values only as
   UTF8String (not PrintableString); key identifiers (SKI, AKI keyIdentifier) of exactly 20 octets;
