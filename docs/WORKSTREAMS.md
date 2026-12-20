@@ -147,8 +147,17 @@ revision 2, §13). None blocks a running workstream.
   no primitive call, when entropy fails; `LogIds` has no public constructor and is handed out
   once per process (`LogIds::take`); public keys are recorded in entries as bytes; every
   wrapper is `#[partial]` (from rattle-mldsa).
-- **Not yet done.** The independent (Astra) conformance review of the shared crate and of the
-  H-WRAP-* lines; `docs/SPEC-REVIEW.md` for the DNS twin.
+- **Astra's conformance review (F-R1, 17:35 UTC, `/home/ubuntu/code/rattle/logs/astra-shared-review/`):
+  "conforms with changes".** The wrappers are sound against I1: no incorrect primitive argument,
+  substituted signature, mismatched seed, or wrong DNS or message constructor; H-WRAP-* hold as
+  written (with a wording qualification for signing failure, S5). Astra withholds *unconditional*
+  sign-off on the gate's **evidence**: the predating-entry plant does not carry an entry across
+  operations (B1), plants 4 and 5a cannot reach their advertised paths in the driver (B2), and
+  the README overstates the KeyGen contract (B3: below capacity, `None` is also possible). **No
+  contract that B, C or D2 compile against changes.** F is fixing all three and the should-fix
+  items now (stronger plants, full message known answers, a purpose-only plant, every public
+  conversion in the driver); the result will be recorded here. `docs/SPEC-REVIEW.md` for the DNS
+  twin is still to do.
 
 **Proposed changes from F (A/F lead); ruled in CR-1.** None blocks the gate.
 
