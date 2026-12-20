@@ -9,11 +9,13 @@ HTTPS in [Rattle](https://github.com/anthropics/rattle). The tracer bullet works
 3. Every boundary in between carries evidence of the
    [rattle-crypto](https://github.com/mikekelly/rattle-crypto#the-method) kind.
 
-**Status, 20 December 2026, after the final reviews (CR-9).** The design is frozen: Wave 0
-revision 3, with the change rulings CR-1–CR-9 in [WORKSTREAMS.md](docs/WORKSTREAMS.md). Every
-workstream has built its repository, and the phase-1 gate passed its three scenarios at the
-final pins. Both final Astra reviews found that the programme **does not conform** as it stood
-at those pins. CR-9 records the dispositions; the corrections are in progress. This repository
+**Status, 20 December 2026, after the final reviews (CR-9) and the re-review (CR-10).** The
+design is frozen: Wave 0 revision 3, with the change rulings CR-1–CR-10 in
+[WORKSTREAMS.md](docs/WORKSTREAMS.md). Every workstream has built its repository, and the
+phase-1 gate passed its three scenarios at the final pins. Both final Astra reviews found that
+the programme **does not conform** as it stood at those pins. CR-9 records the dispositions.
+Astra's re-review after CR-9 still found "Does not conform": 8 of the 10 blocking findings are
+resolved, and C3, C6 and the evidence versioning remain (CR-10). This repository
 holds the frozen documents and the shared crate `shared/` (I0 and I1), and no protocol code. It
 is a private local draft and has not been pushed.
 
@@ -22,7 +24,7 @@ is a private local draft and has not been pushed.
 | Document | What it freezes |
 |---|---|
 | [docs/PROFILE.md](docs/PROFILE.md) | The one phase-1 profile (revision 6): TLS 1.3 (0x1302, 0x11EC, 0x0905/0x0906), ACME, JOSE, PKI, HTTP/1.1, size limits checked against measured worst cases, pinned specifications, the 27 deviations, and what phase 2 gets |
-| [docs/INTERFACES.md](docs/INTERFACES.md) | I0 shared types; I1 signing and verification through a runtime `CryptoLog`, with the three obligations at each crypto boundary; I2 PKI (`ValidatedPeer`); I3 sans-IO engines; I4 ACME model, the five issuance counters and history invariants H1–H12; I5 evidence (schema v2 since CR-8) |
+| [docs/INTERFACES.md](docs/INTERFACES.md) | I0 shared types; I1 signing and verification through a runtime `CryptoLog`, with the three obligations at each crypto boundary; I2 PKI (`ValidatedPeer`); I3 sans-IO engines; I4 ACME model, the five issuance counters and history invariants H1–H12; I5 evidence (schema v3 since CR-10) |
 | [docs/THEOREM.md](docs/THEOREM.md) | The stage-5 composition theorems (safety) and conditional progress, their owned implications with their status at the final pins, the boundary items with per-scenario coverage, and the assumption ledger, including the open implementation refinements (CR-9) |
 | [docs/ACME.md](docs/ACME.md) | Retry and refusal semantics, failure injection points, and newOrder's non-idempotence |
 | [docs/MANIFEST.md](docs/MANIFEST.md) | Donors, pins, licences, and what may be copied where |
@@ -38,7 +40,7 @@ repository's own README and `docs/REVIEWS.md` hold its claims table and review r
 
 | Repo | Workstreams | Final pin | Status |
 |---|---|---|---|
-| [rattle-cat](../rattle-cat) | A (ACME lifecycle), F (integration, evidence) | `d4e4335` | A: H1–H12 and RETRY proved over the twin, and `transition` proved equal to the twin's step; A0 released (A-R5). F: the `ca` and `enroll` drivers, the launcher and evidence schema v2 (CR-8). CR-9: F narrows its claims and fixes the evidence (WORKSTREAMS.md). |
+| [rattle-cat](../rattle-cat) | A (ACME lifecycle), F (integration, evidence) | `d4e4335` | A: H1–H12 and RETRY proved over the twin, and `transition` proved equal to the twin's step; A0 released (A-R5). F: the `ca` and `enroll` drivers, the launcher and evidence schema v2 (CR-8; v3 from CR-10). CR-9: F narrows its claims and fixes the evidence (WORKSTREAMS.md). |
 | [rattle-pki](../rattle-pki) | B | `ef67e27` | I2 built (B-CR1–B-CR9); reviews B-R1–B-R3. CR-9: `issue_by_*`'s binding becomes a biconditional, and B's records are corrected. |
 | [rattle-jose](../rattle-jose), with rattle-sha2's `sha256` worktree | C | `804f7a6`; `cd39a31` | JOSE, the codecs and one-shot SHA-256 built (C-CR1–C-CR4, CR-7); reviews C-R1–C-R3. CR-9: planted bugs rerun in disposable copies; the RFC 9964 code-component notice. |
 | [rattle-tls](../rattle-tls) | D1, D2 | `52af737` | D1's records and key schedule; D2's engines, handed over under CR-6 with the I3 history theorems partly Open; F-CR7 and part of F-CR9 delivered (CR-8). CR-9: the record known answers join the driver's closure; the Open lists and NOTICE completed. |
@@ -61,7 +63,8 @@ repository's own README and `docs/REVIEWS.md` hold its claims table and review r
   findings 3 and 16). The item counts are the launcher's, not yet I5-conformant evidence.
 - **The final reviews** (REVIEWS.md, `astra-final-2026-12-20`). Static and read-only, at the
   final pins: "Does not conform", for the composition and for the libraries. Their findings are
-  dispositioned in CR-9.
+  dispositioned in CR-9. The re-review (`astra-final-rereview`) read the revisions after CR-9's
+  fix round, in `/home/ubuntu/code/verify-final2/`; its remaining findings are in CR-10.
 
 ## Change rulings
 
@@ -76,6 +79,7 @@ repository's own README and `docs/REVIEWS.md` hold its claims table and review r
 | CR-7 | 19:51 | C-CR1–C-CR4, including deviation D-J1 |
 | CR-8 | 20:55 | F-CR6 (schema v2), F-CR7, F-CR8 and F-CR9 in part |
 | CR-9 | 22:50 | The final reviews' dispositions: I-5 and I-6 tested only; R-TLS-HIST and R-APP; T5-lost's prefix safety; I-9; I2 and I4 as built; ACME.md; PROFILE revision 6 |
+| CR-10 | 23:41 | The re-review's remaining findings: C3, C6 (with R-POLICY), schema v3 and PROFILE revision 6 in the evidence, small should-fixes, L13 in rattle-tls |
 
 ## Tools
 

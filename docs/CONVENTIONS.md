@@ -164,5 +164,5 @@ PROFILE, INTERFACES, THEOREM, ACME, MANIFEST, CONVENTIONS and the I5 schema are 
 
 1. **Proposal.** The lead who needs a change adds an entry at the top of WORKSTREAMS.md, under "Changes affecting running workstreams". The entry gives an id, the document and section, the reason, and the workstreams affected.
 2. **Decision.** The orchestrator approves it, or asks Mike where an owner decision is needed, then edits the frozen document and states the change in that document's header line.
-3. **Evidence schema.** A change to I5 bumps `schema_version`. A v1 validator refuses v2 evidence.
+3. **Evidence schema.** A change to I5, including any change to its required fields, bumps `schema_version`. A validator refuses evidence of any other version: a v2 validator refuses v3 evidence (CR-10, after CR-9's field changes).
 4. **Acknowledgement.** The affected leads acknowledge the change in their repositories' `docs/REVIEWS.md`. Strengthening a contract within one's own crate needs no entry.
