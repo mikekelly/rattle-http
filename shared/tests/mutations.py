@@ -20,6 +20,8 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SIG = "rattle_http_shared/src/sig.rt"
 CONSUMER = "consumer/src/lib.rt"
+DNS = "rattle_http_shared/src/dns.rt"
+DNS_SPEC = "rattle_http_shared/specs/Dns.antt"
 
 ACCEPT = "    sig::verify_csr_sig(&mut op.log, pk, cri, sig)\n}"
 
@@ -106,6 +108,18 @@ BUGS = {
     "8b": ("`sign_csr` discards the primitive's signature (zeros), recording and returning them",
            [(SIG, "&mut signature);\n    record_sign65(log, Purpose::CsrSelf",
              "&mut signature);\n    signature = [0u8; 3309];\n    record_sign65(log, Purpose::CsrSelf")]),
+    "d1": ("DNS implementation: a label of 64 octets accepted",
+           [(DNS, "    if n < 1 || n > 63 {\n", "    if n < 1 || n > 64 {\n")]),
+    "d2": ("DNS implementation: an A-label (`xn--`) accepted",
+           [(DNS, "    !(is_at(l, 0, b'x') && (is_at(l, 1, b'n') && (is_at(l, 2, b'-') && is_at(l, 3, b'-'))))\n",
+             "    true\n")]),
+    "d3": ("DNS twin: a label of 64 octets allowed (the implementation follows it)",
+           [(DNS_SPEC, "leb (length l) 63", "leb (length l) 64"),
+            (DNS, "    if n < 1 || n > 63 {\n", "    if n < 1 || n > 64 {\n")]),
+    "d4": ("DNS twin: a last label of digits allowed (IP literals), the implementation following it",
+           [(DNS_SPEC, "&& (leb 2 (length (labels b)) && not (all is_digit (last_label (labels b)))))",
+             "&& leb 2 (length (labels b)))"),
+            (DNS, "    !all_digits(ls[ls.len() - 1].as_slice())\n", "    true\n")]),
 }
 
 
