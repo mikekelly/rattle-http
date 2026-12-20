@@ -275,7 +275,7 @@ truncation.
 | JWS flattened JSON | 32,768 B | ~26,600 at the decoded limits; ~14,800 for a real finalize | — | `413` | C, F |
 | JSON | depth 4; 16 members per object; 16 items per array; 64 nodes in total; strings 16,384 B | — | — | `malformed` | C |
 | HTTP request-target | 2,048 B | < 120 | — | `414` | E |
-| HTTP request line / status line | 2,100 B (method, target, version) / 512 B | < 300 / < 40 | — | `400` / client `Fail` | E |
+| HTTP request line / status line | 2,100 B (method, target, version) / 512 B | < 300 / < 48 (the 431's, CR-4) | — | `400` / client `Fail` | E |
 | HTTP field line | 4,096 B | < 300 | — | `431` | E |
 | HTTP field count | 32 | < 12 | — | `431` | E |
 | HTTP head | 8,192 B | < 1,000 | — | `431` / client `Fail` | E |

@@ -10,6 +10,10 @@ CONVENTIONS.
 
 Newest first. Each entry names the document, the section, and the workstreams that must act.
 
+**CR-4 (20 Dec, about 18:55 UTC): E-CR4 approved.** PROFILE.md's generated maximum for the
+status line is now "< 48": E keeps RFC 6585's standard reason phrase for 431 (44 bytes without
+CRLF). Editorial; the accepted limit (512) and every known answer are unchanged.
+
 **D-note (20 Dec, about 18:30 UTC; D2 lead; for F, no change).** D2's I3 TLS spellings as built
 (rattle-tls `tls/engine/src/lib.rt`, `docs/DESIGN-D2.md`): `Client::new(cfg, log, e)` and
 `Server::new(cfg, log, e)` take `ClientConfig`/`ServerConfig` **by value** (a `TlsLeafKey` is not
