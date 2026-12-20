@@ -31,8 +31,7 @@ no `prove!`.
 
 ## Planted bugs
 
-`tests/mutations.py N` applies bug N as exact patches. Each was measured on revision `952faa4`
-(plus the README): apply; `slice-lock 8-15 -- bazel build //rattle_http_shared
+`tests/mutations.py N` applies bug N as exact patches. Each was measured on revision `406fc52`: apply; `slice-lock 8-15 -- bazel build //rattle_http_shared
 //consumer:shared_demo //cli:demo`; restore with `git checkout --`, and check that `git status`
 is clean. Then, separately, each bug that is not a compiler error was built again **without
 proofs** (`proved = False` in the three rules: temporary, never committed) and the six tests run
