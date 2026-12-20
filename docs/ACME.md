@@ -3,7 +3,9 @@
 **Frozen by Wave 0, 20 December 2026, revision 3.** Revision 2 followed Astra's Wave 0 review
 (W0-R1). Revision 3 followed its re-review (W0-R2) and covers reserved names, signer evidence,
 the recovery sequence, `badNonce` for a missing nonce, challenge acknowledgements, and retry at
-the same time.
+the same time. **CR-9** (WORKSTREAMS.md, after the final reviews): a lost newOrder reply ends
+enrollment, an interrupted recovery is a prefix of the recovery sequence, and injection by
+point is the in-memory harness's.
 
 This is the observable behaviour that A's model and F's binding implement and prove. It is
 based on Astra's review §4, RFC 8555 §§6–8 (with verified errata) and Pebble `e06fce8` as a
@@ -47,7 +49,7 @@ chall:  pending ──(ack {})──► processing ──(ValidateChallenge resu
 | Scenario | HTTP and problem | Order afterwards | Five counters (emitted / actions / successes / signatures / commits) | Client's next step |
 |---|---|---|---|---|
 | Finalize, success | `200`, order `valid` with `certificate` URL | `valid` | 1/1/1/1/1 | POST-as-GET the certificate |
-| **Finalize reply lost after commit** | (the client sees an I/O error) | `valid` | 1/1/1/1/1, unchanged by recovery | Exactly the recovery sequence: HEAD newNonce, then POST-as-GET of the order (repeated while `processing`), then POST-as-GET of the certificate. Identical DER. **Never another finalize.** |
+| **Finalize reply lost after commit** | (the client sees an I/O error) | `valid` | 1/1/1/1/1, unchanged by recovery | Exactly the recovery sequence: HEAD newNonce, then POST-as-GET of the order (repeated while `processing`), then POST-as-GET of the certificate. Identical DER. **Never another finalize.** Another lost reply during recovery stops the client, so an interrupted run sends a prefix of the sequence (THEOREM.md T5-lost, CR-9). |
 | Finalize while `processing` or `valid` | `403 orderNotReady` | unchanged | unchanged | Poll the order |
 | Finalize on `pending` | `403 orderNotReady` | `pending` | 0 | Complete the challenge, then poll |
 | CSR names ≠ order identifiers, prohibited key, bad CSR signature, extension requested, malformed DER, CSR DER ≠ the finalize payload's | `400 badCSR` (the evidence records the `CsrError` kind) | **stays `ready`** | 0 | Fix the CSR and finalize again |
@@ -98,8 +100,9 @@ Each `newOrder` creates a new order, as in Pebble (`pebble/README.md`, "Order Re
 permits reuse, and Boulder reuses `pending` and `ready` orders. Phase 1 promises **no**
 idempotency.
 
-- A lost newOrder reply leads the client to create another order. The orphan is never finalized
-  and expires.
+- A lost newOrder reply ends enrollment (CR-9). The client stops, as it does for every lost
+  reply except the finalize's, and creates no other order. The orphan order, if C created one,
+  is never finalized and expires 1 h after creation.
 - Acceptance cases never assume reuse. The harness warns, without failing, when
   `orders_created > orders_finalized + 1`.
 
@@ -107,10 +110,14 @@ newAccount *is* idempotent on the key (§7.3.1).
 
 ## Failure injection points
 
-F's `ca` driver accepts `--inject POINT`. Each point is a **fault input between atomic
-transitions**, never a point inside one. A's tests enumerate every point for every operation.
-Only `response_delivery` must recover in phase 1. Every other point must fail closed with the
-counters shown.
+**Who injects (CR-9).** The in-memory harness `memrun` (rattle-cat `app/memrun`) injects any
+one of the seven points below, named on its `config` line, and `tests/memrun.py` checks each.
+The command drivers take no injection option. Each injects only its scenario's own point:
+`ca --case lost_reply` injects `response_delivery`, and `success` and `deny` inject none.
+
+Each point is a **fault input between atomic transitions**, never a point inside one. A's
+tests enumerate every point for every operation. Only `response_delivery` must recover in
+phase 1. Every other point must fail closed with the counters shown.
 
 | Point | Fault input or action | Expected for finalize (counters as above) |
 |---|---|---|
