@@ -1,0 +1,25 @@
+rattle-http/shared (rattle_http_shared)
+Copyright (c) 2026 Mike Kelly. MIT License: LICENSE
+
+It builds on rattle-mldsa (ML-DSA, ported from Cryspen's libcrux-ml-dsa) and rattle-sha3 (SHA-3
+and SHAKE, ported from Microsoft SymCrypt), which Bazel fetches; their own NOTICE files list
+their sources and licences. It includes material from the following projects, under their own
+licences.
+
+Rattle
+  https://github.com/anthropics/rattle, commit 3237c1496bb7566637d2bacf51c67d8c984d4e56
+  Copyright 2026 Anthropic PBC. Apache License 2.0: third_party/rattle/LICENSE.txt, with
+  Rattle's NOTICE in third_party/rattle/NOTICE.txt
+  - MODULE.bazel repeats, modified, the Rust toolchain settings of rattle/MODULE.bazel.
+  - .bazelrc repeats some settings of rattle/.bazelrc.
+
+rattle-composite-mldsa and rattle-mlkem
+  - cli/src/main.rt takes its `text` module and its serving loop from rattle-composite-mldsa's
+    cli/src/main.rt, which took them from rattle-mlkem's (MIT, Copyright (c) 2026 Mike Kelly),
+    and cli/proofs/Invariants.antt the invariant of `unhex`. The driver protocol, the tests
+    and tests/mutations.py follow rattle-composite-mldsa (MIT, Copyright (c) 2026 Mike Kelly).
+
+Test vectors
+  The tests read, in place and unmodified, NIST ACVP-Server's ML-DSA vectors and C2SP
+  Wycheproof's ML-DSA-65 verification vectors (Apache License 2.0) from Bazel's copy of
+  rattle-mldsa at its pinned commit (testdata/SOURCES.md). None is included here.

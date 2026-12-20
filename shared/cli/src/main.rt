@@ -13,6 +13,12 @@
 //! - `repeat PK CRI SIG N`: N calls of `accept` in one operation (N decimal, at most 100000).
 //!   Prints how many returned true, the last answer (`valid`, `invalid`, or `none` for N = 0),
 //!   and the log's length after them.
+//! - `operation PK CRI SIG1 SIG2`: in one operation, `accept` of SIG1 then of SIG2; then the
+//!   operation is reopened (`reopen`, as for the next request on a connection) and SIG2 is
+//!   accepted again. Prints the three answers, and for each operation the log's length, its id
+//!   and the id that the operation recorded:
+//!   `V1 V2 LENGTH ID RECORDED V3 LENGTH ID RECORDED`. Here PK and the signatures must have
+//!   their exact lengths, or the line is malformed.
 //! - `signverify NAME CRI`: in one operation, a TLS leaf key from `FixtureEntropy` named NAME
 //!   (any bytes), its self-signature of CRI by `sign_csr`, `accept` of that signature, and
 //!   `accept` of it with its first byte changed. Prints the public key, the signature, the two
@@ -261,6 +267,46 @@ fn repeat(ids: &mut LogIds, pk: &[u8], cri: &[u8], sig: &[u8], n: &[u8]) -> Opti
     Some(out)
 }
 
+/// Appends the log's length, its id and the operation's recorded id.
+fn push_operation(out: &mut Vec<u8>, op: &Operation) {
+    out.push(b' ');
+    push_decimal(out, op.log_len());
+    out.push(b' ');
+    push_decimal(out, op.log_id() as usize);
+    out.push(b' ');
+    push_decimal(out, op.recorded() as usize);
+}
+
+/// `operation PK CRI SIG1 SIG2`
+fn operation(ids: &mut LogIds, pk: &[u8], cri: &[u8], sig1: &[u8], sig2: &[u8]) -> Option<Vec<u8>> {
+    let pk = text::unhex_or_empty(pk)?;
+    let cri = text::unhex_or_empty(cri)?;
+    let sig1 = text::unhex_or_empty(sig1)?;
+    let sig2 = text::unhex_or_empty(sig2)?;
+    let (pk, sig1) = key_and_signature(pk.as_slice(), sig1.as_slice())?;
+    if sig2.len() != 3309 {
+        return None;
+    }
+    let mut sig2_array = [0u8; 3309];
+    sig2_array.copy_from_slice(sig2.as_slice());
+    let sig2 = Sig65::from_bytes(sig2_array);
+    let mut op = Operation::open(ids);
+    let v1 = shared_demo::accept(&mut op, &pk, cri.as_slice(), &sig1);
+    let v2 = shared_demo::accept(&mut op, &pk, cri.as_slice(), &sig2);
+    let mut out = Vec::new();
+    out.extend_from_slice(verdict_word(v1));
+    out.push(b' ');
+    out.extend_from_slice(verdict_word(v2));
+    push_operation(&mut out, &op);
+    let mut next = op.reopen(ids);
+    let v3 = shared_demo::accept(&mut next, &pk, cri.as_slice(), &sig2);
+    out.push(b' ');
+    out.extend_from_slice(verdict_word(v3));
+    push_operation(&mut out, &next);
+    out.push(b'\n');
+    Some(out)
+}
+
 /// `signverify NAME CRI`
 fn signverify(ids: &mut LogIds, name: &[u8], cri: &[u8]) -> Option<Vec<u8>> {
     let name = text::unhex_or_empty(name)?;
@@ -357,6 +403,9 @@ fn answer(ids: &mut LogIds, line: &[u8]) -> Option<Vec<u8>> {
     }
     if n == 5 && text::same(word, b"repeat") {
         return repeat(ids, fields[1].as_slice(), fields[2].as_slice(), fields[3].as_slice(), fields[4].as_slice());
+    }
+    if n == 5 && text::same(word, b"operation") {
+        return operation(ids, fields[1].as_slice(), fields[2].as_slice(), fields[3].as_slice(), fields[4].as_slice());
     }
     if n == 3 && text::same(word, b"signverify") {
         return signverify(ids, fields[1].as_slice(), fields[2].as_slice());

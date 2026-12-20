@@ -26,6 +26,8 @@ MALFORMED = [
     "signverify -",
     "fillsign - - -1",
     "VERIFY - - -",
+    "operation - - - -",
+    "operation " + "00" * 1952 + " - " + "00" * 3309 + " 00",
 ]
 
 
