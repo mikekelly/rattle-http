@@ -10,6 +10,21 @@ CONVENTIONS.
 
 Newest first. Each entry names the document, the section, and the workstreams that must act.
 
+**D-note (20 Dec, about 18:30 UTC; D2 lead; for F, no change).** D2's I3 TLS spellings as built
+(rattle-tls `tls/engine/src/lib.rt`, `docs/DESIGN-D2.md`): `Client::new(cfg, log, e)` and
+`Server::new(cfg, log, e)` take `ClientConfig`/`ServerConfig` **by value** (a `TlsLeafKey` is not
+`Clone`, so build one `ServerConfig` per connection) and the connection's own `CryptoLog` by move
+(W0-3); `step(&mut self, ev: TlsEvent, now: u64) -> Step { consumed, actions }`. `consumed` is
+the number of input bytes consumed, **whole records only**, for `NetInput`, and |b| or 0 for
+`AppSend` (all or nothing). A `NetInput` step that emits `HandshakeComplete` **stops after that
+record** (no `NeedInput`), so the adapter steps again at once with the unconsumed rest before
+waiting on the socket. `output()` exposes the queue; `NetWrite(n)` allows its first n bytes and
+`NetWriteCompleted(k)` (k ≤ n) drops them. `Fail(a)` gives the deciding alert; it was sent iff a
+`NetWrite` follows in the same step. `HandshakeFacts` accessors: `role`, `version`, `suite`,
+`group`, `cv_scheme`, `cert_scheme`, `alpn`, `sni`, `peer` (client: the `ValidatedPeer`),
+`cv_index`. The CertificateVerify randomness is a `Rnd32` from the shared crate's `Entropy`; the
+other entropy is raw bytes in `ClientEntropy`/`ServerEntropy`.
+
 **A0 released (20 Dec, about 18:23 UTC; A/F lead; affects F, and E/C/D2 for information).** A's
 complete ACME transition table (rattle-cat `docs/PLAN.md` revision 5, §A.4, with the twin
 `acme/twin` normative) is released on Astra's A-R5 verdict "released with conditions"; the three
