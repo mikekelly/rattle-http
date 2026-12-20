@@ -36,7 +36,9 @@ worktree (`tests/mutations.py`, `docs/PROOFS.md`).
 
 **Last result (20 December 2026, revision `e8a4c65` and its documentation).** Rattle `3237c149`, compiler SHA-256 `f33002fb…47e0`;
 `rattle_mldsa` `f36032f3`, `rattle_sha3` `74185faa`. The build exits 0; `bazel-bin/cli/demo`
-has SHA-256 `4490aafa85a5b872d4037de9c3675152b113135005f5b7e70f7548c815fea0c3`. Tests:
+has SHA-256 `4490aafa85a5b872d4037de9c3675152b113135005f5b7e70f7548c815fea0c3`. The shared
+sources are unchanged from `fbe939b` to the programme's final pin `a4a8f03`; this result was
+not re-measured there. Tests:
 
 | Test | Result |
 |---|---|
@@ -88,10 +90,10 @@ Statuses as in CONVENTIONS.md. For each crypto row, **O1** (the right inputs and
 
 | Claim | Status | Where |
 |---|---|---|
-| Every **verify and sign** wrapper's log equation on every return path: the id is unchanged; below `LOG_LIMIT` the log gains exactly one entry at its end — (op, purpose, the key's public bytes, M built by `specs.msg` from the caller's inputs, the signature, ok) — with ok the verify result, or (s, true) for `Ok s` and ([], false) for a signing error other than `LogFull`; at `LOG_LIMIT` the log is unchanged and verify returns false, sign returns `Err LogFull` (exactly then). O1: **Proved** (messages built inside the wrapper; keys role-typed). O2 inside the wrapper: H-WRAP-VERIFY, H-WRAP-SIGN. O3: H-MLDSA-VERIFY, H-MLDSA-SIGN. | Proved | `sig.rt` contracts; linked by `cli/demo` |
+| Every **verify and sign** wrapper's log equation on every return path: the id is unchanged; below `LOG_LIMIT` the log gains exactly one entry at its end — (op, purpose, the key's public bytes, M built by `specs.msg` from the caller's inputs, the signature, ok) — with ok the verify result, or (s, true) for `Ok s` and ([], false) for a signing error other than `LogFull`; at `LOG_LIMIT` the log is unchanged and verify returns false, sign returns `Err LogFull` (exactly then). These are the proved postconditions. That no primitive call is made at `LOG_LIMIT` is reviewed call behaviour (H-WRAP-SIGN), not proved. O1: **Proved** (messages built inside the wrapper; keys role-typed). O2 inside the wrapper: H-WRAP-VERIFY, H-WRAP-SIGN. O3: H-MLDSA-VERIFY, H-MLDSA-SIGN. | Proved | `sig.rt` contracts; linked by `cli/demo` |
 | **KeyGen**, `generate_*(log, e)`: exactly three implications — `Some k` → the log was below `LOG_LIMIT` and gained exactly one entry `(KeyGen, purpose, k, [], [], true)`; `None` → the log is unchanged; a full log → `None`; the id is unchanged. Below the limit alone nothing is promised: `None` there is allowed. O1: Proved (role-typed result). O2 inside: H-WRAP-KEYGEN. O3: H-MLDSA-KEYGEN. | Proved | `sig.rt` |
 | **KeyGen from a drawn seed**, `generate_*_from(log, seed)`: below `LOG_LIMIT` the result is never `None`, and `Some k` gained exactly that one entry; at `LOG_LIMIT`, `None` with the log unchanged. `generate_*` call it after a successful draw. | Proved | `sig.rt` |
-| `generate_*` return `None` below the limit only when the entropy's `draw` fails, with no primitive call and the log unchanged (frozen by CR-1, F-CR3) | Reviewed (Astra, F-I1-GATE review of `edd4e79`, as implementation behaviour; not a contract) | `sig.rt` `generate_*` bodies |
+| `generate_*` return `None` below the limit only when the entropy's `draw` fails, with no primitive call and the log unchanged (frozen by CR-1, F-CR3) | Reviewed (Astra, F-R1 at `edd4e79`, shared code `406fc52`, as implementation behaviour; not a contract). The KeyGen refactor that followed (`e8a4c65`, measured at `fbe939b`) restructured these bodies; no review has recorded a verdict on it. | `sig.rt` `generate_*` bodies |
 | `accept`'s two-sided contract above: true exactly when its own log, with its recorded id, gained an ok Verify entry for exactly (pk, M, sig) during the call. O1: Proved (from the wrapper). O2 above the wrapper: **Proved**. O2 inside: H-WRAP-VERIFY. O3: H-MLDSA-VERIFY. | Proved | `consumer/src/lib.rt`, `consumer/proofs/Lib.antt` |
 | `accept_next(prev, ids, pk, cri, sig)`: the new operation's recorded id is `ids.old.next`, and the result is true exactly when that operation's own log, with that id, holds an ok Verify entry for exactly (pk, cri, sig) (`GainedFresh`): nothing from `prev` counts | Proved | `consumer/src/lib.rt` |
 | `new_log`: a fresh, empty log whose id is `ids.next`, which advances by one; at the last id it never returns | Proved | `sig.rt` |
@@ -99,7 +101,7 @@ Statuses as in CONVENTIONS.md. For each crypto row, **O1** (the right inputs and
 | `Operation::open` and `reopen`: a fresh, empty log with the next id, recorded | Proved | `consumer/src/lib.rt` |
 | Outside the crate, no code can construct an `Entry`, a `CryptoLog` or an `Rnd32`, access a log's fields (to push onto or edit its entries), or read a role key's seed | Tested only | the compiler's privacy diagnostics on plants 6a–6e and 6g |
 | A signing key of one role cannot be passed to another role's wrapper (O1's key selection); public keys are typed by parameter set only | Tested only | the type checker's diagnostic on plant 6f |
-| The recorded ok is `is_ok()` of the wrapper's one `rattle_mldsa` call on the recorded key, M, `[]` and signature (H-WRAP-VERIFY); on a successful signing the recorded and returned signature is exactly what `sign_from_seed` wrote with the key's own seed, and an unsuccessful one records `[]` and returns the mapped error (H-WRAP-SIGN, with the qualification proposed to the lead); a role key's public key and seed are those of its one `generate_key_pair` call (H-WRAP-KEYGEN) | Reviewed (Astra, F-I1-GATE conformance review of `edd4e79` = `406fc52` code: all 13 calls hold, signing with that qualification); also Tested | each wrapper's one `// H-WRAP-…` line; plants 8a, 8b |
+| **The bridges H-WRAP-\*, as call behaviour.** The recorded ok is `is_ok()` of the wrapper's one `rattle_mldsa` call on the recorded key, M, `[]` and signature (H-WRAP-VERIFY). Below `LOG_LIMIT` a signing wrapper makes one call with the key's own seed; a successful one's signature is recorded and returned exactly as written, and an unsuccessful one records `[]` and returns the mapped error, never `LogFull`; at `LOG_LIMIT` it makes no call (H-WRAP-SIGN, CR-3 wording). A role key's public key and seed are those of its one `generate_key_pair` call (H-WRAP-KEYGEN). This is distinct from the proved log equations (rows above) and from the functional hypotheses H-MLDSA-* (next row). | **Reviewed** in F-R1 (REVIEWS.md; Astra, at rattle-http `edd4e79`, shared code `406fc52`): all 13 primitive calls hold, signing with the S5 qualification that F-CR5 adopted (CR-3). **Not covered by F-R1:** the later KeyGen refactor (`e8a4c65`, measured at `fbe939b`), which moved H-WRAP-KEYGEN's four calls into `generate_*_from`. It was rebuilt and retested by the A/F lead (WORKSTREAMS.md F-I1-GATE). No review has recorded a verdict on it: the final libraries review had the crate in scope but gave no verdict on that call's new place, and its finding 9 asks for this separation. Also Tested. | each wrapper's one `// H-WRAP-…` line; plants 8a, 8b; `purposes.py` |
 | ML-DSA-65 verification as FIPS 204 with ctx = empty, on the vectors used (H-MLDSA-VERIFY); sign-then-verify and key generation through the wrappers (H-MLDSA-SIGN, H-MLDSA-KEYGEN) | Tested only | `vectors.py`, `purposes.py` |
 | The record of a signature and the signature returned are the same bytes | Proved | `record_sign65`, `record_sign87`; plant 10 |
 | `specs.msg`: Jws = protected ‖ `.` ‖ payload; CsrSelf and CertIssue = the DER as given; TlsServerCv = 0x20 × 64 ‖ "TLS 1.3, server CertificateVerify" ‖ 0x00 ‖ TH, written out in full (146 octets) for a TH of 48 distinct octets | Proved (known answers, kernel evaluation) | `specs/Msg.antt`, `specs/Kats.antt` |
@@ -116,8 +118,10 @@ Statuses as in CONVENTIONS.md. For each crypto row, **O1** (the right inputs and
 - **ML-DSA's correctness and termination.** H-MLDSA-* are named hypotheses (rattle-mldsa's top
   level has no functional contract, and its eight public functions are `#[partial]`); every
   wrapper is therefore `#[partial]` too, and its contract holds only when it returns.
-- **The bridge.** That the recorded ok and signature are the primitive's is H-WRAP-*: one line
-  per wrapper, tested, not yet independently reviewed.
+- **The bridge as a theorem.** That the recorded ok, signature and public key are the
+  primitive's is H-WRAP-*: one line per wrapper, reviewed (F-R1, at `edd4e79`) and tested, never
+  proved. The KeyGen calls' current place in `generate_*_from` has no recorded review verdict.
+  That ML-DSA itself is correct is H-MLDSA-*, tested only.
 - **Uniqueness of `LogIds` as a theorem.** It is a run-time fact (`TakeOnce`), not a contract.
   `new_log` at the last of 2^64 ids never returns rather than repeat an id.
 - **Distinct public keys across roles.** A run-time check in I4's staged key-set invariants,
