@@ -234,7 +234,8 @@ pub trait Entropy {
 
 /// Fixture entropy: the n-th draw is the first 32 bytes of SHAKE-256(name ‖ n as 8 bytes,
 /// little-endian), for a public, named seed. For fixtures and tests only (`run.fixture`): its
-/// output is public. It is exhausted after 2^64 - 1 draws, and never repeats one.
+/// output is public. It is exhausted after 2^64 - 1 draws; within one instance no two draws
+/// hash the same input (that their outputs differ is SHAKE-256's, and not claimed).
 #[derive(Drop)]
 pub struct FixtureEntropy {
     name: Vec<u8>,

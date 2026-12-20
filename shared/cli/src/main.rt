@@ -31,8 +31,10 @@
 //!   for each purpose a signature by its wrapper, its verification, and the verification of it
 //!   with its first byte changed: Jws (protected = payload = MSG), CsrSelf (CRI = MSG),
 //!   TlsServerCv (TH = 48 octets of 0x5a), CertIssue by the root and by the intermediate (TBS =
-//!   MSG); then the Jws signature verified as a CsrSelf one. Prints the eleven answers and the
-//!   log's length; or `keygen-failed`, `entropy-failed`, or the signing error's name.
+//!   MSG); then the Jws signature verified as a CsrSelf one; then whether the public keys and the
+//!   root's signature come back the same through `to_bytes`, `from_bytes` and `to_vec`
+//!   (`same`), and the root's signature verified under its key so read back. Prints the
+//!   thirteen answers and the log's length; or `keygen-failed`, `entropy-failed`, or the signing error's name.
 //! - `oskey CRI`: as `signverify`, with `OsEntropy` (getrandom) for the key and the signing
 //!   randomness. Prints the public key, the answer and the log's length (3). Each run's key is
 //!   new.
@@ -50,7 +52,7 @@
 #![never_panics]
 
 use rattle_http_shared::dns::{self, DnsNameSet};
-use rattle_http_shared::keys::{Entropy, FixtureEntropy, OsEntropy, Public65, Sig65, Sig87};
+use rattle_http_shared::keys::{Entropy, FixtureEntropy, OsEntropy, Public65, Public87, Sig65, Sig87};
 use rattle_http_shared::sig::{self, LogIds};
 use rattle_http_shared::SignError;
 use shared_demo::Operation;
@@ -313,8 +315,7 @@ fn operation(ids: &mut LogIds, pk: &[u8], cri: &[u8], sig1: &[u8], sig2: &[u8]) 
     out.push(b' ');
     out.extend_from_slice(verdict_word(v2));
     push_operation(&mut out, &op);
-    let mut next = op.reopen(ids);
-    let v3 = shared_demo::accept(&mut next, &pk, cri.as_slice(), &sig2);
+    let (next, v3) = shared_demo::accept_next(op, ids, &pk, cri.as_slice(), &sig2);
     out.push(b' ');
     out.extend_from_slice(verdict_word(v3));
     push_operation(&mut out, &next);
@@ -469,6 +470,14 @@ fn purposes(ids: &mut LogIds, name: &[u8], msg: &[u8]) -> Option<Vec<u8>> {
     push_word(&mut out, verdict_word(sig::verify_tbs(&mut log, &intermediate.public_key(), msg, &changed87(&by_intermediate))));
 
     push_word(&mut out, verdict_word(sig::verify_csr_sig(&mut log, &account.public_key(), msg, &jws)));
+    // The conversions: keys and signatures through their bytes and back, compared.
+    let leaf_again = Public65::from_bytes(leaf.public_key().to_bytes());
+    let root_again = Public87::from_bytes(root.public_key().to_bytes());
+    let same = leaf_again.to_vec() == leaf.public_key().to_vec()
+        && root_again.to_vec() == root.public_key().to_vec()
+        && by_root.to_vec() == Sig87::from_bytes(by_root.to_bytes()).to_vec();
+    push_word(&mut out, if same { b"same" } else { b"differ" });
+    push_word(&mut out, verdict_word(sig::verify_tbs(&mut log, &root_again, msg, &by_root)));
     push_decimal(&mut out, log.len());
     out.push(b'\n');
     Some(out)

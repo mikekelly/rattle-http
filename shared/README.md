@@ -44,11 +44,11 @@ has SHA-256 `835e3af7fab6cffc016039dd8aa75702c62cd344f7cf724d248d6c84b108b953`. 
 | `vectors.py` | 255 vectors (79 valid, 176 invalid; 33 of the invalid are published-valid signatures with a non-empty context, 7 have lengths the types refuse), 79 changed signatures, 9 sign-then-verify, 18 rechecks |
 | `capacity.py` | 12 checks: the 257th verification answers false and the log stays at 256; the 256th entry's next signing is `LogFull` and the log stays at 256 |
 | `operations.py` | 12 operations, 24 logs: each log's id is its operation's recorded id; a reopened operation has a fresh, empty log; ids never repeat |
-| `purposes.py` | 9 runs of all five purposes (99 verifications), 2 `OsEntropy` keys |
+| `purposes.py` | 9 runs of all four purposes and five signing wrappers (108 verifications, the byte conversions), 2 `OsEntropy` keys |
 | `dns.py` | 2024 names: 24 known answers and 2000 random (seed 1), against an independent reading of §0 |
 | `protocol.py` | 15 malformed lines (exit 2), 6 well-formed, a stop, one `LogIds` per process |
 
-Public test seeds: the fixture-entropy names in the tests (`demo-1`, `demo-2`, empty,
+Public test seeds: the fixture-entropy names in the tests (`demo-1`, `demo-2`, the empty name,
 `capacity`, `operations`, `purposes-1`, `purposes-2`) and `dns.py`'s seed 1. Nothing is skipped.
 
 ## The I1 demonstrator
@@ -89,23 +89,26 @@ Statuses as in CONVENTIONS.md. For each crypto row, **O1** (the right inputs and
 
 | Claim | Status | Where |
 |---|---|---|
-| Every wrapper's log equation on every return path: the id is unchanged; below `LOG_LIMIT` the log gains exactly one entry at its end — (op, purpose, the key's public bytes, M built by `specs.msg` from the caller's inputs, the signature, ok) — with ok the verify result, or (s, true) for `Ok s` and ([], false) for a signing error other than `LogFull`, or (KeyGen, purpose, public, [], [], true); at `LOG_LIMIT` the log is unchanged and verify returns false, sign returns `Err LogFull` (exactly then), generate returns `None`. O1: **Proved** (messages built inside the wrapper; keys role-typed). O2 inside the wrapper: H-WRAP-*. O3: H-MLDSA-*. | Proved | `sig.rt` contracts; linked by `cli/demo` |
+| Every **verify and sign** wrapper's log equation on every return path: the id is unchanged; below `LOG_LIMIT` the log gains exactly one entry at its end — (op, purpose, the key's public bytes, M built by `specs.msg` from the caller's inputs, the signature, ok) — with ok the verify result, or (s, true) for `Ok s` and ([], false) for a signing error other than `LogFull`; at `LOG_LIMIT` the log is unchanged and verify returns false, sign returns `Err LogFull` (exactly then). O1: **Proved** (messages built inside the wrapper; keys role-typed). O2 inside the wrapper: H-WRAP-VERIFY, H-WRAP-SIGN. O3: H-MLDSA-VERIFY, H-MLDSA-SIGN. | Proved | `sig.rt` contracts; linked by `cli/demo` |
+| **KeyGen**, `generate_*(log, e)`: exactly three implications — `Some k` → the log was below `LOG_LIMIT` and gained exactly one entry `(KeyGen, purpose, k, [], [], true)`; `None` → the log is unchanged; a full log → `None`; the id is unchanged. Below the limit alone nothing is promised: `None` there is allowed. O1: Proved (role-typed result). O2 inside: H-WRAP-KEYGEN. O3: H-MLDSA-KEYGEN. | Proved | `sig.rt` |
+| **KeyGen from a drawn seed**, `generate_*_from(log, seed)`: below `LOG_LIMIT` the result is never `None`, and `Some k` gained exactly that one entry; at `LOG_LIMIT`, `None` with the log unchanged. `generate_*` call it after a successful draw. | Proved | `sig.rt` |
+| `generate_*` return `None` below the limit only when the entropy's `draw` fails, with no primitive call and the log unchanged (frozen by CR-1, F-CR3) | Reviewed (Astra, F-I1-GATE review of `edd4e79`, as implementation behaviour; not a contract) | `sig.rt` `generate_*` bodies |
 | `accept`'s two-sided contract above: true exactly when its own log, with its recorded id, gained an ok Verify entry for exactly (pk, M, sig) during the call. O1: Proved (from the wrapper). O2 above the wrapper: **Proved**. O2 inside: H-WRAP-VERIFY. O3: H-MLDSA-VERIFY. | Proved | `consumer/src/lib.rt`, `consumer/proofs/Lib.antt` |
 | `new_log`: a fresh, empty log whose id is `ids.next`, which advances by one; at the last id it never returns | Proved | `sig.rt` |
 | One `LogIds` per process (`LogIds::take` gives it once) | Tested only | `protocol.py` (`takeids`); the contract cannot say "first call" |
 | `Operation::open` and `reopen`: a fresh, empty log with the next id, recorded | Proved | `consumer/src/lib.rt` |
-| `Entry`, `CryptoLog`, a role key's seed and `Rnd32` cannot be made, changed or read outside the crate | Tested only | the compiler's privacy rules; plants 6a–6e |
-| A key of one role cannot be passed to another role's wrapper (O1's key selection) | Tested only | the type checker; plant 6f |
-| The recorded ok is `is_ok()` of the wrapper's one `rattle_mldsa` call on the recorded key, M, `[]` and signature (H-WRAP-VERIFY); the returned and recorded signature is what `sign_from_seed` wrote with the key's own seed (H-WRAP-SIGN); a role key's public key is what `generate_key_pair` wrote for its seed (H-WRAP-KEYGEN) | Tested only | each wrapper's one `// H-WRAP-…` line; plants 8a, 8b; review **Open** (no independent review yet) |
+| Outside the crate, no code can construct an `Entry`, a `CryptoLog` or an `Rnd32`, access a log's fields (to push onto or edit its entries), or read a role key's seed | Tested only | the compiler's privacy diagnostics on plants 6a–6e and 6g |
+| A signing key of one role cannot be passed to another role's wrapper (O1's key selection); public keys are typed by parameter set only | Tested only | the type checker's diagnostic on plant 6f |
+| The recorded ok is `is_ok()` of the wrapper's one `rattle_mldsa` call on the recorded key, M, `[]` and signature (H-WRAP-VERIFY); on a successful signing the recorded and returned signature is exactly what `sign_from_seed` wrote with the key's own seed, and an unsuccessful one records `[]` and returns the mapped error (H-WRAP-SIGN, with the qualification proposed to the lead); a role key's public key and seed are those of its one `generate_key_pair` call (H-WRAP-KEYGEN) | Reviewed (Astra, F-I1-GATE conformance review of `edd4e79` = `406fc52` code: all 13 calls hold, signing with that qualification); also Tested | each wrapper's one `// H-WRAP-…` line; plants 8a, 8b |
 | ML-DSA-65 verification as FIPS 204 with ctx = empty, on the vectors used (H-MLDSA-VERIFY); sign-then-verify and key generation through the wrappers (H-MLDSA-SIGN, H-MLDSA-KEYGEN) | Tested only | `vectors.py`, `purposes.py` |
 | The record of a signature and the signature returned are the same bytes | Proved | `record_sign65`, `record_sign87`; plant 10 |
-| `specs.msg`: Jws = protected ‖ `.` ‖ payload; CsrSelf and CertIssue = the DER as given; TlsServerCv = 0x20 × 64 ‖ "TLS 1.3, server CertificateVerify" ‖ 0x00 ‖ TH (146 octets for TH of 48) | Proved (known answers, kernel evaluation) | `specs/Msg.antt`, `specs/Kats.antt` |
+| `specs.msg`: Jws = protected ‖ `.` ‖ payload; CsrSelf and CertIssue = the DER as given; TlsServerCv = 0x20 × 64 ‖ "TLS 1.3, server CertificateVerify" ‖ 0x00 ‖ TH, written out in full (146 octets) for a TH of 48 distinct octets | Proved (known answers, kernel evaluation) | `specs/Msg.antt`, `specs/Kats.antt` |
 | `jws_message`, `tls_cv_message` build exactly `specs.msg.*` | Proved | `sig.rt` |
 | `dns_name(b)` is `Some b` exactly when `specs.dns.Canonical b`, and `None` otherwise; `dns_name_from_wire(b)` the same for `b` with A–Z lowered; a `DnsName` holds only canonical bytes (its invariant) | Proved | `dns.rt` |
 | `specs.dns.Canonical` accepts `cat.test`, `example.test`, 63-octet labels and 253-octet names, and refuses upper case, `-` at a label's edge, `xn--`, one label, an all-digit last label (and an IPv4 literal), an empty label, the empty name, a trailing dot, `*`, `_`, a 64-octet label and 254 octets | Proved (known answers) | `specs/Kats.antt` |
 | The implementation agrees with an independent reading of §0 on random names | Tested only | `dns.py` |
-| `FixtureEntropy` is SHAKE-256(name ‖ counter as 8 bytes LE) and reproducible | Tested only | `keys.rt`; `vectors.py` (the same name gives the same key and signature) |
-| `OsEntropy` draws 32 bytes from getrandom, or fails closed | Tested only | `keys.rt`; `purposes.py`; A-ENT |
+| `FixtureEntropy` is reproducible: one name gives the same keys and signatures (the SHAKE-256 input encoding is read, not independently tested) | Tested only | `keys.rt`; `vectors.py` (the same name gives the same key and signature) |
+| `OsEntropy` draws give working, distinct keys (successful draws only; a short or failed getrandom is not forced in any test) | Tested only | `keys.rt`; `purposes.py`; A-ENT |
 | The driver never panics | Proved | `cli/src/main.rt` (`#![never_panics]`) |
 
 ## What is not claimed

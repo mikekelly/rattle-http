@@ -22,3 +22,10 @@ abbrev pub Gained : Operation → Operation → List ℕ → List ℕ → List �
 Gained old new pk m s =
   (new.recorded ≡ old.recorded) × (new.log.id ≡ new.recorded)
   × ((i : ℕ) × (length old.log.entries ≤ i) × (get_elem? new.log.entries i ≡ Some (entry Verify CsrSelf pk m s true)))
+
+-- An operation that opened with the id n, so with an empty log: its own log, still carrying n,
+-- holds an ok Verify entry for exactly (pk, M, sig).
+abbrev pub GainedFresh : ℕ → Operation → List ℕ → List ℕ → List ℕ → Type 0
+GainedFresh n new pk m s =
+  (new.recorded ≡ n) × (new.log.id ≡ n)
+  × ((i : ℕ) × (get_elem? new.log.entries i ≡ Some (entry Verify CsrSelf pk m s true)))

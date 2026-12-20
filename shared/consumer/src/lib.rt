@@ -89,6 +89,22 @@ pub fn accept(op: &mut Operation, pk: &Public65, cri: &[u8], sig: &Sig65) -> boo
     sig::verify_csr_sig(&mut op.log, pk, cri, sig)
 }
 
+/// The next operation's acceptance, for instance on the next request of a connection: the
+/// previous operation ends, the next one opens with a fresh log and the next id, and `sig` is
+/// accepted in it. True exactly when that new operation's own log, with its recorded id,
+/// holds an ok Verify entry for exactly (pk, cri, sig): nothing from the previous operation
+/// counts.
+#[partial]
+pub fn accept_next(prev: Operation, ids: &mut LogIds, pk: &Public65, cri: &[u8], sig: &Sig65) -> (Operation, bool)
+    ensures fresh { result.0.recorded ≡ ids.old.next }
+    ensures accepted { result.1 ≡ true → specs.GainedFresh ids.old.next result.0 pk.now cri.now sig.now }
+    ensures refused { result.1 ≡ false → specs.GainedFresh ids.old.next result.0 pk.now cri.now sig.now → ⊥ }
+{
+    let mut next = prev.reopen(ids);
+    let ok = accept(&mut next, pk, cri, sig);
+    (next, ok)
+}
+
 /// A TLS leaf key, made in this operation's log.
 #[partial]
 pub fn generate<E: Entropy>(op: &mut Operation, e: &mut E) -> Option<TlsLeafKey>

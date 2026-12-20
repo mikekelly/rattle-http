@@ -1,17 +1,23 @@
 """The planted bugs of docs/PROOFS.md, as exact patches: applies bug N to the working tree.
 
-    python3 -I tests/mutations.py N      # then build and test; restore with
-    git checkout -- rattle_http_shared consumer cli
+Plant only in a disposable worktree, never in a checkout that anything else builds
+(CONVENTIONS.md, "Twins, mutation and planted bugs"):
 
-Each replacement must match exactly once, or nothing is written. To measure a bug as
-docs/PROOFS.md does: apply it, then run
-`bazel build //rattle_http_shared //consumer:shared_demo //cli:demo` through the slice lock. Each
-bug but 8a and 8b must fail that build: with a compiler diagnostic (6a to 6f) or a proof that
-does not check (the rest). Bugs 8a and 8b must build, and tests/vectors.py must then fail on
-the new executable: they plant the reviewed bridge H-WRAP-*, which no proof covers. For bugs 7a
-and 7b, which the proofs refuse, the tests are measured as well: add `proved = False,` to the
-rules in rattle_http_shared/BUILD.bazel, consumer/BUILD.bazel and cli/BUILD.bazel (a build
-without proofs, never committed), build //cli:demo, and run tests/capacity.py.
+    git -C ~/code/rattle-http worktree add -b plants /home/ubuntu/code/rattle-http-plants HEAD
+    cd /home/ubuntu/code/rattle-http-plants/shared && cp ~/code/rattle-http/shared/user.bazelrc .
+    python3 -I tests/mutations.py N
+    ../tools/slice-lock 8-15 -- bazel build //rattle_http_shared //consumer:shared_demo //cli:demo
+    git checkout -- . && git status --short          # between plants: clean
+    # when done:
+    bazel clean --expunge && cd ~ && git -C ~/code/rattle-http worktree remove /home/ubuntu/code/rattle-http-plants
+    git -C ~/code/rattle-http branch -D plants
+
+Each replacement must match exactly once, or nothing is written. Every bug but 8a, 8b and 2e
+is expected to fail the build: with a compiler diagnostic (6a to 6g) or a proof that does not
+check (the rest); 2e fails only in the consumer. Bugs 8a and 8b plant the reviewed bridge
+H-WRAP-*: they must build, and tests/vectors.py must then fail on that proved executable. To see
+what the tests alone notice of the others, add `proved = False,` to the three rules (a build
+without proofs: never committed) and run the tests on it.
 """
 
 import pathlib
@@ -24,6 +30,7 @@ DNS = "rattle_http_shared/src/dns.rt"
 DNS_SPEC = "rattle_http_shared/specs/Dns.antt"
 
 ACCEPT = "    sig::verify_csr_sig(&mut op.log, pk, cri, sig)\n}"
+NEXT = "    let mut next = prev.reopen(ids);\n    let ok = accept(&mut next, pk, cri, sig);\n    (next, ok)\n}"
 
 BUGS = {
     "1": ("`accept` returns true unconditionally",
@@ -34,9 +41,15 @@ BUGS = {
            [(CONSUMER, ACCEPT, "    sig::verify_csr_sig(&mut op.log, &Public65::from_bytes([0u8; 1952]), cri, sig)\n}")]),
     "2c": ("`accept` decides on an entry for a different signature",
            [(CONSUMER, ACCEPT, "    sig::verify_csr_sig(&mut op.log, pk, cri, &Sig65::from_bytes([0u8; 3309]))\n}")]),
+    "2e": ("the wrapper records the purpose Jws for a CSR verification, key, message, signature and "
+           "verdict unchanged (its contract changed to match)",
+           [(SIG, "→ log.new.entries ≡ log.old.entries ++ [ specs.sig.entry types.Verify types.CsrSelf pk.now (specs.msg.csr_self cri.now) sig.now result ]",
+             "→ log.new.entries ≡ log.old.entries ++ [ specs.sig.entry types.Verify types.Jws pk.now (specs.msg.csr_self cri.now) sig.now result ]"),
+            (SIG, "    record_verify(log, Purpose::CsrSelf, copy(&pk.0), message, copy(&sig.0), ok)\n",
+             "    record_verify(log, Purpose::Jws, copy(&pk.0), message, copy(&sig.0), ok)\n")]),
     "2d": ("`accept` decides on an entry for a different purpose (Jws, whose M is cri ‖ '.')",
            [(CONSUMER, ACCEPT, "    sig::verify_jws(&mut op.log, pk, cri, &[], sig)\n}")]),
-    "3a": ("`accept` also accepts when an identical ok verification came earlier (a remembered flag)",
+    "3a": ("`accept` also accepts when an ok verification came earlier in the same operation (a remembered flag, not the tuple)",
            [(CONSUMER, "    log: CryptoLog,\n    recorded: u64,\n",
              "    log: CryptoLog,\n    recorded: u64,\n    seen_ok: bool,\n"),
             (CONSUMER, "λ log recorded. specs.operation log recorded",
@@ -48,18 +61,23 @@ BUGS = {
             (CONSUMER, ACCEPT,
              "    let ok = sig::verify_csr_sig(&mut op.log, pk, cri, sig);\n"
              "    let before = op.seen_ok;\n    op.seen_ok = ok || before;\n    ok || before\n}")]),
-    "3b": ("`reopen` keeps the earlier operation's log, whose entries predate the new operation",
+    "3b": ("`reopen` returns the previous operation unchanged, log and all, instead of a fresh one",
            [(CONSUMER, "        let Operation { log, recorded } = self;\n        let _ = (log, recorded);\n"
                        "        Operation::open(ids)\n",
              "        let _ = ids;\n        self\n")]),
-    "4": ("`accept` decides on an entry in another operation's log",
-          [(CONSUMER, ACCEPT,
-            "    let mut ids = match LogIds::take() {\n        Some(ids) => ids,\n        None => return false,\n    };\n    let mut other = sig::new_log(&mut ids);\n"
-            "    sig::verify_csr_sig(&mut other, pk, cri, sig)\n}")]),
-    "5a": ("`accept` replaces the operation's log with a fresh one before verifying",
-           [(CONSUMER, ACCEPT,
-             "    let mut ids = match LogIds::take() {\n        Some(ids) => ids,\n        None => return false,\n    };\n    op.log = sig::new_log(&mut ids);\n"
-             "    sig::verify_csr_sig(&mut op.log, pk, cri, sig)\n}")]),
+    "3c": ("`accept_next` accepts on the previous operation's own ok verification of exactly (pk, cri, sig), "
+           "and opens a fresh operation without appending to its log",
+           [(CONSUMER, NEXT,
+             "    let mut prev = prev;\n    let earlier = accept(&mut prev, pk, cri, sig);\n"
+             "    let next = Operation::open(ids);\n    let _ = prev;\n    (next, earlier)\n}")]),
+    "4": ("`accept_next` verifies in another operation's log, opened from the same LogIds, not in the new one",
+          [(CONSUMER, NEXT,
+            "    let next = prev.reopen(ids);\n    let mut other = Operation::open(ids);\n"
+            "    let ok = accept(&mut other, pk, cri, sig);\n    let _ = other;\n    (next, ok)\n}")]),
+    "5a": ("`accept_next` moves a fresh log into the new operation, keeping its recorded id",
+           [(CONSUMER, NEXT,
+             "    let mut next = prev.reopen(ids);\n    next.log = sig::new_log(ids);\n"
+             "    let ok = accept(&mut next, pk, cri, sig);\n    (next, ok)\n}")]),
     "5b": ("`verify_csr_sig` truncates the log before appending",
            [(SIG, "    let message = copy(cri);\n    // H-WRAP-VERIFY",
              "    log.entries = Vec::new();\n    let message = copy(cri);\n    // H-WRAP-VERIFY")]),
@@ -98,6 +116,9 @@ BUGS = {
              "    let _ = rnd;\n    sig::sign_csr(&mut op.log, k, cri, Rnd32([0u8; 32]))\n}")]),
     "6f": ("a key of the wrong role: the CSR signed with an account key",
            [(CONSUMER, "pub fn sign(op: &mut Operation, k: &TlsLeafKey,", "pub fn sign(op: &mut Operation, k: &rattle_http_shared::keys::AccountKey,")]),
+    "6g": ("the consumer pushes an Entry it is given onto its log",
+           [(CONSUMER, ACCEPT,
+             ACCEPT[:-1] + "}\n\npub fn forge(op: &mut Operation, e: sig::Entry) {\n    op.log.entries.push(e);\n}")]),
     "7a": ("`verify_csr_sig` without its check of LOG_LIMIT",
            [(SIG, "    if is_full(log) {\n        return false;\n    }\n    let message = copy(cri);\n",
              "    let message = copy(cri);\n")]),
@@ -128,6 +149,11 @@ BUGS = {
            [(DNS_SPEC, "&& (leb 2 (length (labels b)) && not (all is_digit (last_label (labels b)))))",
              "&& leb 2 (length (labels b)))"),
             (DNS, "    !all_digits(ls[ls.len() - 1].as_slice())\n", "    true\n")]),
+    "d3t": ("DNS twin only: a label of 64 octets allowed",
+            [(DNS_SPEC, "leb (length l) 63", "leb (length l) 64")]),
+    "d4t": ("DNS twin only: a last label of digits allowed",
+            [(DNS_SPEC, "&& (leb 2 (length (labels b)) && not (all is_digit (last_label (labels b)))))",
+              "&& leb 2 (length (labels b)))")]),
 }
 
 

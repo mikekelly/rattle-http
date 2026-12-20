@@ -6,7 +6,7 @@ from RattleGenerated.Prelude use Bool, List, [], false, length, true, ◌++◌, 
 from native.List use replicate, take
 from std.Path use refl
 from Rattle.rattle_http_shared.specs.Dns use canonical, lowered
-from Rattle.rattle_http_shared.specs.Msg use jws, tls_cv, tls_cv_label
+from Rattle.rattle_http_shared.specs.Msg use csr_self, jws, tbs, tls_cv, tls_cv_label
 
 -- cat.test
 pub cat_test : canonical [ 99, 97, 116, 46, 116, 101, 115, 116 ] ≡ true
@@ -111,3 +111,16 @@ tls_cv_length = refl
 pub tls_cv_prefix : take 98 (tls_cv (replicate 48 7)) ≡ replicate 64 32 ++ ([ 84, 76, 83, 32, 49, 46, 51, 44, 32, 115, 101, 114, 118, 101, 114, 32, 67, 101, 114, 116, 105, 102, 105, 99, 97, 116, 101, 86, 101, 114, 105, 102, 121 ] ++ [ 0 ])
 unfolding replicate
 tls_cv_prefix = refl
+
+-- CsrSelf and CertIssue: the DER exactly as given (here the starts of a CertificationRequestInfo
+-- and a TBSCertificate).
+pub csr_self_layout : csr_self [ 48, 129, 162, 2, 1, 0, 48, 14, 49, 12, 48, 10, 6, 3, 85, 4, 3, 12, 3, 99, 97, 116 ] ≡ [ 48, 129, 162, 2, 1, 0, 48, 14, 49, 12, 48, 10, 6, 3, 85, 4, 3, 12, 3, 99, 97, 116 ]
+csr_self_layout = refl
+
+pub tbs_layout : tbs [ 48, 130, 1, 10, 160, 3, 2, 1, 2, 2, 1, 1, 48, 10, 6, 8, 43, 6, 1, 5, 5, 7, 6, 35 ] ≡ [ 48, 130, 1, 10, 160, 3, 2, 1, 2, 2, 1, 1, 48, 10, 6, 8, 43, 6, 1, 5, 5, 7, 6, 35 ]
+tbs_layout = refl
+
+-- TlsServerCv in full, for a TH of 48 distinct octets 0x30..0x5f: all 146 octets, written out.
+pub tls_cv_full : tls_cv [ 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95 ] ≡ [ 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 84, 76, 83, 32, 49, 46, 51, 44, 32, 115, 101, 114, 118, 101, 114, 32, 67, 101, 114, 116, 105, 102, 105, 99, 97, 116, 101, 86, 101, 114, 105, 102, 121, 0, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95 ]
+unfolding replicate
+tls_cv_full = refl

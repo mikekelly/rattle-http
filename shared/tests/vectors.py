@@ -87,18 +87,37 @@ def main():
     lines += [driver.verify(pk, msg, sig) for (_, pk, msg, sig) in changed]
     out = driver.answers(binary, lines)
     counts = {"valid": 0, "invalid": 0, "context-bound": 0, "changed": 0, "no-call": 0}
+    # Mismatches per source, so that a run shows what each source observed: (expected valid
+    # answered invalid, expected invalid answered valid, other).
+    sources = {}
+    def note(source, want, answer):
+        tally = sources.setdefault(source, [0, 0, 0, 0])
+        tally[0] += 1
+        if answer == want:
+            return
+        if want.startswith("valid") and answer.startswith("invalid"):
+            tally[1] += 1
+        elif want.startswith("invalid") and answer.startswith("valid"):
+            tally[2] += 1
+        else:
+            tally[3] += 1
     for (name, pk, msg, sig, expected, empty, published), answer in zip(cases, out):
         called = len(pk) == driver.PK and len(sig) == driver.SIG
         want = f"{'valid' if expected else 'invalid'} {1 if called else 0}"
-        require(answer == want, f"{name}: answered {answer!r}, expected {want!r}")
+        note(name.rsplit(" ", 1)[0] + (" accept" if expected else " reject"), want, answer)
         if not called:
             counts["no-call"] += 1
         elif published and not empty:
             counts["context-bound"] += 1
         counts["valid" if expected else "invalid"] += 1
     for (name, _, _, _), answer in zip(changed, out[len(cases):]):
-        require(answer == "invalid 1", f"{name} with a changed signature: answered {answer!r}")
+        note(name.rsplit(" ", 1)[0] + " changed", "invalid 1", answer)
         counts["changed"] += 1
+    bad = {k: v for k, v in sources.items() if v[1] or v[2] or v[3]}
+    if bad:
+        lines_out = [f"{k}: {v[0]} checks, {v[1]} valid answered invalid, {v[2]} invalid answered valid, {v[3]} other"
+                     for k, v in sorted(bad.items())]
+        raise SystemExit("FAIL: " + "; ".join(lines_out))
     require(counts["valid"] > 0 and counts["invalid"] > 0, "both outcomes must occur")
 
     # Sign then verify through the wrappers, in one operation: KeyGen, Sign, Verify (valid),
@@ -106,7 +125,7 @@ def main():
     # signature verifies again in an operation of its own, and the fixture entropy is
     # reproducible.
     messages = [b"", b"cri", bytes(range(256)) * 3]
-    names = [b"demo-1", b"demo-2", b"-"]
+    names = [b"demo-1", b"demo-2", b""]
     requests = [driver.signverify(name, msg) for name in names for msg in messages]
     out = driver.answers(binary, requests + requests[:1])
     require(out[0] == out[-1], "FixtureEntropy with one name must give the same key and signature")

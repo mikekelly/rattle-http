@@ -455,9 +455,11 @@ pub fn sign_tls_cv(log: &mut CryptoLog, k: &TlsLeafKey, th: &[u8; 48], rnd: Rnd3
     record_sign65(log, Purpose::TlsServerCv, copy(&k.public.0), message, outcome, signature)
 }
 
-// Key generation. Each wrapper: None at LOG_LIMIT or when the entropy fails, with the log
-// unchanged; otherwise the key, and one KeyGen entry with its public key, no message and no
-// signature. rattle-mldsa's key generation has no failure.
+// Key generation. `generate_*` draw a seed from the entropy and pass it to `generate_*_from`;
+// they return None at LOG_LIMIT or when the entropy fails (frozen by CR-1, F-CR3: no primitive
+// call, log unchanged). `generate_*_from` take a seed already drawn: below LOG_LIMIT they always
+// give the key and one KeyGen entry with its public key, no message and no signature (the
+// primitive has no failure); at LOG_LIMIT, None with the log unchanged.
 
 #[total]
 fn record_keygen(log: &mut CryptoLog, purpose: Purpose, public: Vec<u8>)
@@ -484,10 +486,29 @@ pub fn generate_account<E: Entropy>(log: &mut CryptoLog, e: &mut E) -> Option<Ac
     if is_full(log) {
         return None;
     }
-    let seed = match e.draw() {
-        Some(rnd) => rnd.0,
-        None => return None,
-    };
+    match e.draw() {
+        Some(rnd) => generate_account_from(log, rnd),
+        None => None,
+    }
+}
+
+/// `generate_account_from`: as `generate_account`, from a seed ξ already drawn: below
+/// `LOG_LIMIT` it always gives the key and its one KeyGen entry.
+#[partial]
+pub fn generate_account_from(log: &mut CryptoLog, seed: Rnd32) -> Option<AccountKey>
+    ensures id { log.new.id ≡ log.old.id }
+    ensures room {
+        length log.old.entries < types.LOG_LIMIT
+        → ((result ≡ None) → ⊥)
+          × ((k : List ℕ) → result ≡ Some k
+             → log.new.entries ≡ log.old.entries ++ [ specs.sig.entry types.KeyGen types.Jws k [] [] true ])
+    }
+    ensures full { types.LOG_LIMIT ≤ length log.old.entries → (result ≡ None) × (log.new.entries ≡ log.old.entries) }
+{
+    if is_full(log) {
+        return None;
+    }
+    let seed = seed.0;
     let mut signing_key = [0u8; 4032];
     let mut public = [0u8; 1952];
     // H-WRAP-KEYGEN: the public key is what this one call wrote for the key's own seed.
@@ -512,10 +533,29 @@ pub fn generate_tls_leaf<E: Entropy>(log: &mut CryptoLog, e: &mut E) -> Option<T
     if is_full(log) {
         return None;
     }
-    let seed = match e.draw() {
-        Some(rnd) => rnd.0,
-        None => return None,
-    };
+    match e.draw() {
+        Some(rnd) => generate_tls_leaf_from(log, rnd),
+        None => None,
+    }
+}
+
+/// `generate_tls_leaf_from`: as `generate_tls_leaf`, from a seed ξ already drawn: below
+/// `LOG_LIMIT` it always gives the key and its one KeyGen entry.
+#[partial]
+pub fn generate_tls_leaf_from(log: &mut CryptoLog, seed: Rnd32) -> Option<TlsLeafKey>
+    ensures id { log.new.id ≡ log.old.id }
+    ensures room {
+        length log.old.entries < types.LOG_LIMIT
+        → ((result ≡ None) → ⊥)
+          × ((k : List ℕ) → result ≡ Some k
+             → log.new.entries ≡ log.old.entries ++ [ specs.sig.entry types.KeyGen types.TlsServerCv k [] [] true ])
+    }
+    ensures full { types.LOG_LIMIT ≤ length log.old.entries → (result ≡ None) × (log.new.entries ≡ log.old.entries) }
+{
+    if is_full(log) {
+        return None;
+    }
+    let seed = seed.0;
     let mut signing_key = [0u8; 4032];
     let mut public = [0u8; 1952];
     // H-WRAP-KEYGEN: the public key is what this one call wrote for the key's own seed.
@@ -539,10 +579,29 @@ pub fn generate_root<E: Entropy>(log: &mut CryptoLog, e: &mut E) -> Option<RootK
     if is_full(log) {
         return None;
     }
-    let seed = match e.draw() {
-        Some(rnd) => rnd.0,
-        None => return None,
-    };
+    match e.draw() {
+        Some(rnd) => generate_root_from(log, rnd),
+        None => None,
+    }
+}
+
+/// `generate_root_from`: as `generate_root`, from a seed ξ already drawn: below
+/// `LOG_LIMIT` it always gives the key and its one KeyGen entry.
+#[partial]
+pub fn generate_root_from(log: &mut CryptoLog, seed: Rnd32) -> Option<RootKey>
+    ensures id { log.new.id ≡ log.old.id }
+    ensures room {
+        length log.old.entries < types.LOG_LIMIT
+        → ((result ≡ None) → ⊥)
+          × ((k : List ℕ) → result ≡ Some k
+             → log.new.entries ≡ log.old.entries ++ [ specs.sig.entry types.KeyGen types.CertIssue k [] [] true ])
+    }
+    ensures full { types.LOG_LIMIT ≤ length log.old.entries → (result ≡ None) × (log.new.entries ≡ log.old.entries) }
+{
+    if is_full(log) {
+        return None;
+    }
+    let seed = seed.0;
     let mut signing_key = [0u8; 4896];
     let mut public = [0u8; 2592];
     // H-WRAP-KEYGEN: the public key is what this one call wrote for the key's own seed.
@@ -566,10 +625,29 @@ pub fn generate_intermediate<E: Entropy>(log: &mut CryptoLog, e: &mut E) -> Opti
     if is_full(log) {
         return None;
     }
-    let seed = match e.draw() {
-        Some(rnd) => rnd.0,
-        None => return None,
-    };
+    match e.draw() {
+        Some(rnd) => generate_intermediate_from(log, rnd),
+        None => None,
+    }
+}
+
+/// `generate_intermediate_from`: as `generate_intermediate`, from a seed ξ already drawn: below
+/// `LOG_LIMIT` it always gives the key and its one KeyGen entry.
+#[partial]
+pub fn generate_intermediate_from(log: &mut CryptoLog, seed: Rnd32) -> Option<IntermediateKey>
+    ensures id { log.new.id ≡ log.old.id }
+    ensures room {
+        length log.old.entries < types.LOG_LIMIT
+        → ((result ≡ None) → ⊥)
+          × ((k : List ℕ) → result ≡ Some k
+             → log.new.entries ≡ log.old.entries ++ [ specs.sig.entry types.KeyGen types.CertIssue k [] [] true ])
+    }
+    ensures full { types.LOG_LIMIT ≤ length log.old.entries → (result ≡ None) × (log.new.entries ≡ log.old.entries) }
+{
+    if is_full(log) {
+        return None;
+    }
+    let seed = seed.0;
     let mut signing_key = [0u8; 4896];
     let mut public = [0u8; 2592];
     // H-WRAP-KEYGEN: the public key is what this one call wrote for the key's own seed.
