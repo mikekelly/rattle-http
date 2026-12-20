@@ -11,5 +11,6 @@ rattle_library(
         "@rattle_sha3//fips202",
         "@rattle_sha3//sha3",
     ],
+    const_eval = True,
     visibility = ["//visibility:public"],
 )

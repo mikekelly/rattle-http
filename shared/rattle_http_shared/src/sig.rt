@@ -9,6 +9,7 @@
 //! hold for any `ok`, and the line `// H-WRAP-…` above each call is what review reads.
 
 use core::marker::Model;
+use core::sync::TakeOnce;
 use crate::keys::{AccountKey, Entropy, IntermediateKey, Public65, Public87, RootKey, Rnd32, Sig65, Sig87, TlsLeafKey};
 use crate::{Op, Purpose, SignError, LOG_LIMIT};
 
@@ -89,12 +90,16 @@ impl Model for CryptoLog {
     ghost CryptoLog = { λ id entries. specs.sig.log id entries };
 }
 
-/// The source of log ids: one per process, owned by `main`. Ids never repeat: `new_log` never
-/// returns once they run out.
+/// The source of log ids: one per process, owned by `main`, which takes it with
+/// `LogIds::take`. Ids never repeat: a process has only one `LogIds`, and `new_log` never
+/// returns once its ids run out.
 #[derive(Drop)]
 pub struct LogIds {
     next: u64,
 }
+
+/// The process's one `LogIds`, for the first caller of `LogIds::take`.
+static IDS: TakeOnce<LogIds> = TakeOnce::new(LogIds { next: 0 });
 
 impl Model for LogIds {
     ghost Value = { specs.sig.Ids };
@@ -102,11 +107,10 @@ impl Model for LogIds {
 }
 
 impl LogIds {
-    #[total]
-    pub fn new() -> LogIds
-        ensures { result.next ≡ 0 }
-    {
-        LogIds { next: 0 }
+    /// The process's one `LogIds`, the first time; None after that, so that no two hold the same
+    /// ids. (That it is the first time is not in the contract: it is a fact of the run.)
+    pub fn take() -> Option<LogIds> {
+        IDS.take()
     }
 }
 

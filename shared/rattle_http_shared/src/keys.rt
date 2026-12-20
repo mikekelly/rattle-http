@@ -225,8 +225,9 @@ impl IntermediateKey {
 #[derive(Drop)]
 pub struct Rnd32(pub(crate) [u8; 32]);
 
-/// A source of `Rnd32`. Its implementations here are `FixtureEntropy` (fixtures only) and, later,
-/// `OsEntropy` (getrandom, A-ENT). `None` means the source is exhausted or failed.
+/// A source of `Rnd32`. Its implementations here are `OsEntropy` (getrandom, for live runs:
+/// assumption A-ENT) and `FixtureEntropy` (fixtures only). `None` means the source is exhausted
+/// or failed.
 pub trait Entropy {
     fn draw(&mut self) -> Option<Rnd32>;
 }
@@ -257,5 +258,32 @@ impl Entropy for FixtureEntropy {
         sha3::shake256(input.as_slice(), &mut out);
         self.count += 1;
         Some(Rnd32(out))
+    }
+}
+
+/// Live entropy: Linux's getrandom (assumption A-ENT). Its `draw` makes a system call, so code
+/// that names this impl is unconfined. It fails closed: anything but 32 bytes is `None`.
+#[derive(Drop)]
+pub struct OsEntropy {
+    _private: (),
+}
+
+impl OsEntropy {
+    #[total]
+    pub fn new() -> OsEntropy {
+        OsEntropy { _private: () }
+    }
+}
+
+impl Entropy for OsEntropy {
+    #[unconfined]
+    fn draw(&mut self) -> Option<Rnd32> {
+        let mut out = [0u8; 32];
+        // A request of at most 256 bytes is not cut short once the pool is ready (getrandom(2)).
+        if std::os::linux::getrandom(&mut out, 0) == 32 {
+            Some(Rnd32(out))
+        } else {
+            None
+        }
     }
 }

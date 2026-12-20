@@ -26,7 +26,14 @@ def main():
     out = driver.answers(binary, lines)
     for line, answer in zip(lines, out):
         require(answer == EXPECTED, f"{line[:40]}: answered {answer!r}, expected {EXPECTED!r}")
-    print(f"PASS: {len(lines)} runs of all five purposes ({11 * len(lines)} verifications)")
+    # Live entropy: two keys from getrandom differ, and each signs and verifies.
+    out = driver.answers(binary, ["oskey 6f73", "oskey 6f73"])
+    pks = [answer.split(" ")[0] for answer in out]
+    for answer in out:
+        require(answer.split(" ")[1:] == ["valid", "3"], f"oskey: answered {answer[-20:]!r}")
+        require(len(answer.split(" ")[0]) == 2 * driver.PK, "oskey: a public key of 1952 bytes")
+    require(pks[0] != pks[1], "two keys from OsEntropy are the same")
+    print(f"PASS: {len(lines)} runs of all five purposes ({11 * len(lines)} verifications), 2 OsEntropy keys")
 
 
 if __name__ == "__main__":

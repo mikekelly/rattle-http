@@ -54,11 +54,11 @@ BUGS = {
              "        let _ = ids;\n        self\n")]),
     "4": ("`accept` decides on an entry in another operation's log",
           [(CONSUMER, ACCEPT,
-            "    let mut ids = LogIds::new();\n    let mut other = sig::new_log(&mut ids);\n"
+            "    let mut ids = match LogIds::take() {\n        Some(ids) => ids,\n        None => return false,\n    };\n    let mut other = sig::new_log(&mut ids);\n"
             "    sig::verify_csr_sig(&mut other, pk, cri, sig)\n}")]),
     "5a": ("`accept` replaces the operation's log with a fresh one before verifying",
            [(CONSUMER, ACCEPT,
-             "    let mut ids = LogIds::new();\n    op.log = sig::new_log(&mut ids);\n"
+             "    let mut ids = match LogIds::take() {\n        Some(ids) => ids,\n        None => return false,\n    };\n    op.log = sig::new_log(&mut ids);\n"
              "    sig::verify_csr_sig(&mut op.log, pk, cri, sig)\n}")]),
     "5b": ("`verify_csr_sig` truncates the log before appending",
            [(SIG, "    let message = copy(cri);\n    // H-WRAP-VERIFY",

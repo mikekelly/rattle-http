@@ -50,6 +50,8 @@ def main():
     require(len(out) == len(checks), "an empty line is skipped, with no answer")
     for (line, want), answer in zip(checks, out):
         require(answer == want, f"{line[:30]}: answered {answer!r}, expected {want!r}")
+    # The process has one LogIds, which the driver took at its start.
+    require(driver.answers(binary, ["takeids", "takeids"]) == ["none", "none"], "a second LogIds was taken")
     # A malformed line after good ones: the good ones are answered, then status 2.
     status, out = driver.run(binary, [checks[4][0], "bogus", checks[4][0]])
     require(status == 2 and out == ["invalid 1"], f"stop at a malformed line: {status} {out!r}")
