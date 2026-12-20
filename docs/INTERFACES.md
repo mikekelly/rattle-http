@@ -1,6 +1,6 @@
 # Frozen interfaces I0–I5
 
-**Frozen by Wave 0, 20 December 2026, revision 3; W0-D2-1 and the change rulings CR-1 applied** (CR-1, WORKSTREAMS.md: I1 log ids, entropy failure and KeyGen roles; I2 fallible preparation, `CsrError`, issuer binding and `issue_by_*`; I3 HTTP error responses; I4 `sign_actions`. I3 TLS client (3) reads "admitted" plaintexts; `LOG_LIMIT` prose; I2 `validate_server` log framing and `LogFull`, below). **CR-9 applied** after the final reviews: I2 preparation as built, `assemble`'s scope and `issue_by_*`'s binding as B lands it; I4 and F's signer. Revision 2 followed Astra's Wave 0 review
+**Frozen by Wave 0, 20 December 2026, revision 3; W0-D2-1 and the change rulings CR-1 applied** (CR-1, WORKSTREAMS.md: I1 log ids, entropy failure and KeyGen roles; I2 fallible preparation, `CsrError`, issuer binding and `issue_by_*`; I3 HTTP error responses; I4 `sign_actions`. I3 TLS client (3) reads "admitted" plaintexts; `LOG_LIMIT` prose; I2 `validate_server` log framing and `LogFull`, below). **CR-9 applied** after the final reviews: I2 preparation as built, `assemble`'s scope and `issue_by_*`'s two-sided binding (rattle-pki `1b15d58`); I4 and F's signer. Revision 2 followed Astra's Wave 0 review
 (REVIEWS.md, W0-R1). Revision 3 followed its re-review (W0-R2) and adds four things:
 
 - per-operation `CryptoLog`s with exact list equations;
@@ -281,43 +281,39 @@ pub fn issue_by_intermediate(log: &mut CryptoLog, k: &IntermediateKey, p: Prepar
 pub enum IssueRefusal { Binding, Signing(SignError) }
 ```
 
-**Preparation and issuer binding (CR-1, B-CR1, B-CR5, B-CR6; CR-9).**
+**Preparation and issuer binding (CR-1, B-CR1, B-CR5, B-CR6; CR-9).** As built at rattle-pki
+`1b15d58` (branch `fix9`, landing on `main`). Each preparation refuses with the first check that
+fails, in the order given.
 
-- **Preparation is fallible, per function** (CR-9, as built at rattle-pki `ef67e27`). Each
-  refuses with the first check that fails, in the order given.
-  - `prepare_root(run, serial, t0, key)`: `Validity` exactly when `t0 < 60` or `t0 + 86400`
-    reaches 2050 (UTCTime, D-X3); else `RunId` exactly when the run-id is not 16 lower-case
-    hexadecimal octets; else `Serial` exactly when the token's value is not 1. It takes its
-    issuer id from its token, so it has no `WrongIssuer`.
-  - `prepare_intermediate(root, run, serial, now, key)`: `WrongIssuer` exactly when the token is
-    another issuer's; else `RunId`; else `Validity` exactly when `now < 60`, `now` is from
-    2050, or the window [max(now − 60, root notBefore), min(now + 86400, root notAfter)] is
-    empty.
-  - The raw leaf preparation `prepare_leaf_tbs(issuer, serial, now, key, dns)` **requires** a
-    name of at most 253 bytes. It refuses with `WrongIssuer`; else `Name` exactly when the name
-    is not canonical; else `Validity` exactly when `now < 60`, `now` is from 2050, or the window
-    [now − 60, min(now + 86400, issuer notAfter)] is empty. `prepare_leaf`, from a
-    `VerifiedCsr`, refuses only with `WrongIssuer` or `Validity`.
+- **`prepare_root`.** `Validity` exactly when `t0 < 60` or `t0 + 86400` ≥ 2050 (UTCTime,
+  D-X3); then `RunId`; then `Serial` when the token's value is not 1. Its issuer id comes from
+  its token, so it has no `WrongIssuer`. Role 0. Its issuer key is its own key. It has an SKI
+  and no AKI.
+- **`prepare_intermediate`.** `WrongIssuer` when the token is another issuer's; then `RunId`;
+  then `Validity`, an empty window included. Role 1. Its issuer key and AKI are the root's.
+- **`prepare_leaf`.** `WrongIssuer`, then `Validity`.
+- **`prepare_leaf_tbs` and the bootstrap leaf.** `Name` follows `WrongIssuer`. Names are at
+  most 253 octets.
+- **`bootstrap_prepare`.** `Validity`, then `RunId`, then `Ids`. The ids are unchanged on every
+  refusal.
 - `IssuerInfo` carries the issuer's public key and role, with `key_id ≡ ski public`. Each
   preparation records its role and its issuer's key.
-- **`assemble` proves less than the binding.** It cannot fail. It requires the supplied signing
-  entry (`log[sig_entry]` is an `ok` Sign/CertIssue entry under the supplied `issuer_public`
-  over `p.tbs` with `sig`) and numeric issuer equality (`p.issuer ≡ issuer`), and from those
-  alone it proves the DER. It does not equate `issuer_public` with the preparation's recorded
-  issuer key, and it checks no role. Key and role binding live only in `issue_by_*` (CR-5).
-- **`issue_by_*`, as B lands it in CR-9.** Each makes one `sign_tbs_*` call and the assembly,
-  with the exact log suffix, and requires `p.issuer ≡ issuer` (`same_issuer`). It refuses with
-  `Binding` **exactly when** the signing key is not the preparation's issuer key, or the
-  preparation's role is not one that key signs (the root: its self-certificate and
-  intermediates; the intermediate: leaves). Then the log is unchanged and nothing is signed.
-  `Ok` and `Signing(e)` occur only with a valid binding. `Signing(e)` is the wrapper's refusal,
-  with its entry (none for `LogFull`) in the log. F's signer uses `issue_by_*`, so the binding
-  is proved rather than left to `validate_server` (which does not compare the intermediate's
-  AKI with the anchor).
-- **At the final pins** (rattle-pki `ef67e27`), the contracts proved one direction only: `Ok`
-  implies a valid binding, and `Binding` implies a mismatch with the log unchanged. That a
-  mismatch gives `Binding` was checked by the code, not stated (final libraries review,
-  finding 1).
+- **`assemble`.** It requires the `ok` Sign/CertIssue entry under `issuer_public` over `p.tbs`
+  with `sig`, and `p.issuer ≡ issuer`. It never refuses. It does not relate `issuer_public` to
+  the preparation's recorded key or role: key and role binding belong only to `issue_by_*`
+  (CR-5).
+- **`issue_by_*`.** Each makes one `sign_tbs_*` call and the assembly, with the exact log
+  suffix, and requires `same_issuer` (`p.issuer ≡ issuer`).
+  - It refuses with `Binding` **exactly** on a key or role mismatch (`ensures mismatch`:
+    `Err(Binding)` ↔ mismatch). Nothing is signed, and the log is unchanged. A match means the
+    signing key is the preparation's issuer key and the role is one that key signs (the root:
+    its self-certificate and intermediates; the intermediate: leaves).
+  - Every `Ok` and every `Signing(e)` implies the binding (`binds`, `signing_bound`).
+  - Then `Signing(LogFull)` exactly at `LOG_LIMIT`, with the log unchanged; any other
+    `Signing(e)` with the one failed entry; `Ok` with the one `ok` entry at the recorded index.
+  - F's signer uses `issue_by_*`, so the binding is proved rather than left to
+    `validate_server` (which does not compare the intermediate's AKI with the anchor). At the
+    final pins (`ef67e27`) only one direction was proved (final libraries review, finding 1).
 
 `SerialAlloc` is a linear token from the issuer's serial counter, and it is consumed. There is
 one counter per issuer, shared by bootstrap and ACME issuance (H2).
