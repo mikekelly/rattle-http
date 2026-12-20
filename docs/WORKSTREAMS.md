@@ -10,6 +10,10 @@ CONVENTIONS.
 
 Newest first. Each entry names the document, the section, and the workstreams that must act.
 
+**CR-5 (20 Dec, about 19:35 UTC): B-CR9 approved as built** (rattle-pki `ef67e27`, `pki/` only,
+additive; outside D2's build closure). F's signer calls `issue_by_intermediate` and reads
+`.signature()`; the issuer binding stays proved only inside `issue_by_*`.
+
 **CR-4 (20 Dec, about 18:55 UTC): E-CR4 approved.** PROFILE.md's generated maximum for the
 status line is now "< 48": E keeps RFC 6585's standard reason phrase for 431 (44 bytes without
 CRLF). Editorial; the accepted limit (512) and every known answer are unchanged.
