@@ -10,6 +10,32 @@ CONVENTIONS.
 
 Newest first. Each entry names the document, the section, and the workstreams that must act.
 
+**Proposed changes from B (PKI lead), awaiting the orchestrator** (rattle-pki `docs/PLAN.md`
+revision 2, §13). None blocks a running workstream.
+
+- **B-CR1 (INTERFACES.md I2, `prepare_root` and `prepare_intermediate`; affects F).** Return
+  `Result<PreparedCertificate, IssueError>`: UTCTime cannot represent a time from 2050, so an
+  infallible signature needs a `requires` on `now`. Built: `Err(Validity)` **exactly** when
+  `now < 60`, `now` is from 2050, or the window is empty; `Err(WrongIssuer)` exactly when the serial
+  token is another issuer's. Astra (B-R1) recommended approval through change control.
+- **B-CR2 (PROFILE.md "Deviations", X.509; affects all).** Declare D-X3: validity input limited to
+  1970-01-01 – 2049-12-31 (POSIX seconds; UTCTime years 1950–1969 are refused), and D-X4: CN
+  attribute values of printable ASCII, at most 64 octets (a subset of UTF8String's 64 characters).
+  Generated certificates are unaffected.
+- **B-CR3 (PROFILE.md line 179 and line 299, editorial).** "Values below 2^63 never need a leading
+  zero octet" is wrong: 128 is `02 02 00 80`. The 8-octet maximum stands, including any `00`.
+  Line 299's "at most 9 octets" should read 8.
+- **B-CR4 (INTERFACES.md I2, `CsrError`; affects A, F).** Add `LogFull` to `CsrError`, mirroring
+  W0-D2-1 for `ValidationError`: a full log in `verify_csr` is never reported as `BadSignature`.
+  A and F map it to `serverInternal`, not `badCSR`.
+- **B-CR5 (INTERFACES.md I2, `assemble` spelling; affects F).** B's `assemble` takes the issuer's
+  public key and id (`issuer_public: &Public87, issuer: u64`) instead of an `IssuerInfo` that
+  carries the key, and returns `IssuedCertificate` (it cannot fail: the precondition is the whole
+  condition). B also provides `issue_by_root` and `issue_by_intermediate` (one `sign_tbs_*` call
+  and the assembly, with the exact log suffix), which F's signer may use.
+- **B-note (slice lock, as F-CR4).** B's builds use `rattle-pki/tools/b`, which runs Bazel under
+  `slice-lock` with `9>&-`, so the server does not inherit the lock.
+
 **F-I1-GATE (20 Dec, about 15:23 UTC; independently rebuilt and retested by the A/F lead at
 15:46 UTC): the I1 demonstrator passes. B, C and D2 may now implement against I1.**
 

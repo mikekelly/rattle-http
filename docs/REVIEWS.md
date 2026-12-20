@@ -135,3 +135,24 @@ regression tests before the integration gate can count.
 
 **Not re-reviewed.** Revision 3 has not had a third Astra pass. The final programme review
 covers it, and so do A's and F's plan reviews, which take W0-3 as a binding input.
+
+## B-R1: Astra 6.3 (high), plan review of rattle-pki (workstream B)
+
+**What was reviewed.** `rattle-pki@d97e058`, `docs/PLAN.md` revision 1, against this
+repository at `8c65fc0`. **The run:** `/home/ubuntu/code/rattle/logs/astra-pki-plan/`
+(`question.md`, `events.jsonl`, `verdict.md`), read-only `codex exec` per CONVENTIONS.md.
+
+**Verdict:** "Revise before code": the encoder design substantially correct, decode-by-re-encoding
+sound for the subset, findings 1–7 blocking. **Disposition:** rattle-pki `docs/PLAN.md` revision 2
+(`bb70e92`); every finding's disposition is in rattle-pki `docs/REVIEWS.md` ("B-R1"). In short:
+finding 1 (Wave 1 authorization) is answered by DECISIONS.md item 7, and no I1-consuming code was
+written before F-I1-GATE; re-encoding is now paired with explicit field well-formedness
+predicates (2); span and round-trip theorems are frozen with offsets and envelope/model separation
+(3); I2's result fields and executable completeness with exact log suffixes, including capacity,
+are restated (4, 5); serial tokens carry their issuer, one counter per issuer, bootstrap
+decomposed (6); the validator uses set semantics and EKU membership, and the fixed-order and
+singleton-EKU requests are withdrawn (7); the serial-padding statement, SAN lengths, the time
+domain, the validator domain and the OpenSSL recipe are corrected (8–14). B also acknowledged
+W0-D2-1 and agreed PLAN-D2 §4.5's alert mapping unchanged (rattle-pki `docs/REVIEWS.md`).
+**Not re-reviewed:** revision 2 had no second Astra pass; the conformance review at hand-off covers
+it.
