@@ -177,3 +177,29 @@ precondition is needed and every claim is about the bytes consumed (B5); T-AGREE
 T-SUFFIX, T-NODISPATCH and T-BOUND restated (B6); total transition tables (B7). Change requests
 E-CR1–E-CR3 are proposed in WORKSTREAMS.md. **Not re-reviewed:** revision 2 had no second Astra
 pass; the conformance review at hand-off covers it.
+
+## A-R1 and A-R2: Astra 6.3 (high), plan review and re-review of rattle-cat (workstreams A and F)
+
+**What was reviewed.** A-R1: `rattle-cat@9efd9e9`, `docs/PLAN.md` revision 1 with A's complete
+transition table, against this repository after F-I1-GATE. A-R2: `rattle-cat@cc60c75`, revision 2
+together with the twin, the laws, the Rattle model and the driver built against it, against this
+repository at `d653070`. **The runs:** `/home/ubuntu/code/rattle/logs/astra-cat-plan/` and
+`/home/ubuntu/code/rattle/logs/astra-cat-plan-r2/` (`question.md`, `events.jsonl`, `verdict.md`),
+read-only `codex exec` per CONVENTIONS.md.
+
+**Verdicts.** A-R1: "Revise first" (the design, the signer separation, the immutable policy
+request and the five-counter history retained; B1 a reachable false-uncertainty path at P8, B2
+incomplete resource contracts, B3 laws weaker than I4 and H10 false as written, B4 A-CR1, B5
+provider refinement relations). A-R2: "A0 not released", while crediting the corrected P8, the
+ownership-qualified H10, operation uniqueness, the historical witnesses and the whole-state
+refinement; remaining blockers: A-CR1's approval (B1), resource contracts against PROFILE (B2), an
+emission-step theorem tying `Sign` effects to issuance facts (B3), the preparation domain and
+assembly semantics (B4), a real denial plant and implementation plants (B5), injection and
+recovery coverage (B6). F1 (the I1 gate) stood in both.
+
+**Disposition.** rattle-cat `docs/PLAN.md` revisions 2 (`cc60c75`) and 3 (`9516f1b`) and the work
+they describe; every finding's disposition is in rattle-cat `docs/REVIEWS.md` ("A-R1", "A-R2").
+Change requests: A-CR1 (counter reading; Astra recommends approval), A-CR2 (valid authorizations
+do not expire), A-CR3 (the orders list is implemented), and A's acknowledgement of B-CR1, B-CR4,
+B-CR5 and B-CR6, in WORKSTREAMS.md. **Not re-reviewed:** revision 3 has had no third Astra pass;
+A0 is not yet released, and A-CR1 needs the orchestrator.
