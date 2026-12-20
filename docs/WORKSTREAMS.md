@@ -74,7 +74,12 @@ revision 2, §13). None blocks a running workstream.
   `IssuerInfo`. **Correction (B-R3):** a mismatch is *not* always caught by `validate_server`:
   an intermediate prepared with the right root Name but another key's identifier and signed by
   the real root key validates, because I2 does not compare the intermediate's AKI with the
-  anchor. The binding must be proved, not left to validation.
+  anchor. The binding must be proved, not left to validation. **Landed (rattle-pki `55d0200`,
+  merged at `209c4c9`):** `IssuerInfo` carries the issuer's public key and role with
+  `key_id ≡ ski public`; each preparation records its role and issuer key; `issue_by_*` refuse
+  with `IssueRefusal::Binding` (before signing, log unchanged) unless the signing key is the
+  preparation's issuer key and the role is theirs. The F obligation above is discharged; the
+  `IssueRefusal{Binding, Signing}` error type is the interface change still needing sign-off.
 - **B-CR7 (PROFILE.md "Deviations", X.509; extends B-CR2; affects all; B-R2 finding 14).** Also
   declare, as accepted-input restrictions of the validator: CN attribute values only as
   UTF8String (not PrintableString); key identifiers (SKI, AKI keyIdentifier) of exactly 20 octets;
