@@ -10,6 +10,37 @@ CONVENTIONS.
 
 Newest first. Each entry names the document, the section, and the workstreams that must act.
 
+**Proposed changes from F (A/F lead), Waves 3–4, awaiting the orchestrator** (rattle-cat
+`docs/PLAN-F.md` revision 2, after Astra's plan review F-R2, `/home/ubuntu/code/rattle/logs/astra-cat-f-plan/`).
+
+- **F-CR7 (INTERFACES.md I3, D2's server constructor; affects D2, F; blocks stage 5 at the second
+  connection).** `ServerConfig::new` consumes the `TlsLeafKey` and `Server::new` consumes the
+  configuration, so neither the CA (`cat.test`, which serves the launcher's `s_client` and every
+  ACME request: one request per connection under `Connection: close`) nor the origin can serve a
+  second connection. Proposed: `Server::new(cfg: &ServerConfig, log, e)` borrowing an immutable
+  configuration (preferred), or `Server::retire(self) -> ServerConfig` on every terminal path,
+  failure included, with a proof that the configured credential and key are preserved. Each
+  connection keeps fresh entropy and a fresh empty log.
+- **F-CR8 (INTERFACES.md "C's result"; affects C, F).** The frozen `verify_jws` sketch gives only
+  the success implication. F's `authenticate` needs (and F's trait states, rattle-cat `62544ce`):
+  `appended` (the entry index ≥ the log's old length) and `kept` (the old entries unchanged), the
+  preliminary `protected_nonce` parse (`Unparseable | Missing | NotText | Nonce`) and its
+  consistency with the successful decode, refusal clauses for ACME.md rows 6–11 in order, a
+  route-dependent `KeyLookup` returning the account index, and `sign_jws`'s log equation. Proposed:
+  adopt C's planned §4 contract (C-CR1/C-CR2) with these clauses.
+- **F-CR9 (INTERFACES.md I3 TLS engine, D2's exports; affects D2, F).** For I-1/I-2 as a mechanized
+  implication, F needs D2's public API to export: observable step/history equations, facts
+  projections, log identity, admitted `AppData` and accepted sends, credential provenance, failure
+  categories beyond the alert (several validation failures share `bad_certificate`), and directional
+  closure observations. Until delivered, F claims I-1 only from CR-6's exported invariants and keeps
+  the rest Open.
+- **F-CR6 (I5, evidence schema v2; affects F, the final review).** The full text is in rattle-cat
+  `evidence/SCHEMA-V2.md` (26 deviation identifiers, `maxItems` 32; the TLS failure, closure and
+  handshake records of W0-D2-1; B5's server/client split; B6's resource references; S4's claims
+  and hypothesis registry; S5's observed external checks; the missing-manifest refusal). It also
+  replaces the exit gate's "validates against schema v1" with "schema v2" and I5's version
+  reference. Built and tested in rattle-cat (`2bef90f`, `1c3930e`; 140 harness tests).
+
 **CR-7 (20 Dec, about 20:00 UTC): C-CR1–C-CR4 approved as built.** Applied in INTERFACES.md
 ("C's result", as built), ACME.md rows 4 and 10, and PROFILE.md (deviation D-J1; 27 identifiers
 now, within schema v2's 32).
