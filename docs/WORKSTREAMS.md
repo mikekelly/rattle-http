@@ -198,6 +198,15 @@ revision 2, §13). None blocks a running workstream.
   well-formed envelope (inner DER included) is `UnsupportedProfile`. All four map to `badCSR`,
   so A and F are unaffected; B proposes recording these meanings rather than splitting inner DER
   errors out.
+- **B-CR9 (INTERFACES.md I2 `IssuedCertificate`, additive; affects F; 20 Dec, requested by the
+  orchestrator for F's signer).** `IssuedCertificate::signature(&self) -> &[u8]`, `ensures
+  result ≡ self.signature` and `assembled { der ≡ encode_cert prepared.tbs 87 result × length
+  result ≡ 4627 }` (from the struct's own invariant). The link to the `ok` Sign entry at
+  `sig_entry` is `issue_by_*`'s `issued` clause, which names the same component. F's signer calls
+  `issue_by_intermediate` once and passes `.signature()` to A's `SignerRun(Produced sig)`, so the
+  issuer binding (B-CR6) stays proved only inside `issue_by_*`. Built in rattle-pki
+  `pki/src/lib.rt`, outside D2's build closure (D2 links only validate, decode and spec). Plant: the
+  accessor returning the DER is refused (rattle-pki `docs/PROOFS.md`).
 - **B-note (slice lock, as F-CR4).** B's builds use `rattle-pki/tools/b`, which runs Bazel under
   `slice-lock` with `9>&-`, so the server does not inherit the lock.
 
