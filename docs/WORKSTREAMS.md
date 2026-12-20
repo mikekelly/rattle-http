@@ -10,6 +10,52 @@ CONVENTIONS.
 
 Newest first. Each entry names the document, the section, and the workstreams that must act.
 
+**CR-10 (20 Dec, 23:41 UTC): the re-review's remaining findings.** Astra's re-review of the CR-9
+fix round (REVIEWS.md, `astra-final-rereview`; clean checkouts in
+`/home/ubuntu/code/verify-final2/`, rattle-cat `8a3450f` with the gate at `080745a`) found
+**"Does not conform"**. Eight of the ten blocking findings are resolved (C1, C2, C4, C5, L1–L4).
+C3 and C6 are partly resolved, and the evidence versioning is a new blocker. The three archived
+integration passes are credible, and all 28 claims in each case match the published matrix.
+
+**Rulings on the frozen documents** (applied in this round):
+
+1. **INTERFACES.md, F's `authenticate` (C6).** The assertion that every authentication refusal
+   provably reaches no transition is removed. What is proved is stated: `refused`, `quiet` and
+   `ordered`; refusal paths cross nothing. Every-refusal isolation and the full dispatch trace
+   are **Open**.
+2. **THEOREM.md, R-POLICY (C6; owner F).** Preservation of the launch-selected policy across the
+   run is an open implementation premise. I-D and T5-deny are also conditional on it. The
+   dispatcher proves that each stepped decision equals `decide cfg.policy` of the `Pair`'s own
+   configuration, not that this configuration is the one launched.
+3. **THEOREM.md, I-L and R-TLS-HIST (C9, C8).** Updated to the revised code. `t5-lost` gives
+   prefix safety, and `t5-recovered` binds the final certificate URL to a `valid`-order reply in
+   the trace. The `ClientTls` fold keeps the client role, configuration and log identity; the
+   accepted-send equation is still missing.
+4. **Evidence schema v3 (blocker 3).** CR-9 changed required fields while keeping version 2, so
+   F renames the changed schema v3. INTERFACES.md I5, the exit gate below and CONVENTIONS.md
+   ("any change to I5's required fields bumps `schema_version`") say so.
+5. **PROFILE.md D-T9 (C11, C15).** It said that the injected loss omits `close_notify`, but the
+   implementation sends it and the archive records both closure flags true. The wording follows
+   F's exact description of the injected-loss closure, applied when it arrives.
+
+**Rulings sent to the leads:**
+
+- **F (A/F lead).**
+  - **C3 (blocker 1).** Prove the positive, operation-specific success implications against
+    the relevant results or log entries, HTTP delivery and response completion included, and
+    credit `ca:signer` from a successful execution, not from `Invoked`. Otherwise narrow the
+    HTTPS items with honest labels. Correct `docs/HANDOFF.md:134` until then.
+  - **C6 (blocker 2).** Finish the narrowing: README:90's clock-sample and rendering language
+    (`Clock::now` has no call-history contract; `cert_der` proves a lookup relation, and
+    rendering is tested), and PROOFS.md:209–211's policy pin; R-POLICY as above.
+  - **Versioning (blocker 3).** The changed schema becomes v3, the launcher records PROFILE
+    revision 6 (it hard-codes 5), and a matching gate archive is kept.
+  - **Small should-fixes (C11, C15).** Export the failure origin explicitly instead of
+    inferring it from alert numbers; set `timed_out` on the enrollment timeout; the exact
+    injected-loss closure description for D-T9 (ruling 5).
+- **D (TLS lead; L13).** Dispose of L13 in rattle-tls: the D2 plant records still in prose get
+  their exact replacements and diagnostics, or rattle-tls `docs/REVIEWS.md` records why not.
+
 **CR-9 (20 Dec, 22:50 UTC): the final reviews and their dispositions.** Astra's two final
 programme conformance reviews (REVIEWS.md, `astra-final-2026-12-20`: the composition, findings
 1–17, and the libraries, findings 1–16) both found **"Does not conform"** at the gate's pins.
@@ -975,7 +1021,7 @@ fresh runs, `success`, `deny` and `lost_reply`.
   "Boundaries and scenario coverage"), reported by the right process, which the launcher started
   itself from the pinned executable.
 - **External checks.** The scenario's external checks were run by the launcher and passed.
-- **Evidence.** It validates against schema v2 (CR-8), with no excluded material.
+- **Evidence.** It validates against schema v3 (CR-10; v2 was CR-8's), with no excluded material.
 - **The final review.** A final programme-wide Astra conformance review on fixed revisions.
 
 ## Handoff (every lead)

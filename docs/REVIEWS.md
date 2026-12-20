@@ -332,3 +332,24 @@ applied in THEOREM.md, INTERFACES.md, ACME.md, PROFILE.md revision 6, README.md 
 `shared/README.md`. The code and record changes go to the leads (A/F, B, C, D and E), who record
 their dispositions in their own `docs/REVIEWS.md`. F's claims cite these reviews as
 `astra-final-2026-12-20`. **Not re-reviewed.**
+
+## Re-review (`astra-final-rereview`): Astra 6.3 (high), re-review of the CR-9 fix round
+
+**What was reviewed.** Clean checkouts in `/home/ubuntu/code/verify-final2/`: rattle-cat
+`8a3450f` (the gate ran at `080745a`; the later commits are docs and a test-fixture fix),
+rattle-http `6a0c7b5`, rattle-pki `f257f54`, rattle-jose `aa11b0d`, rattle-tls `136dce7`,
+rattle-http1 `8a6b907`, rattle-sha2 `sha256` `917a2f2`, and Rattle; and the gate archive.
+Read-only: no builds, tests or network commands. **The run:**
+`/home/ubuntu/code/rattle/logs/astra-final-rereview/` (`question.md`, `events.jsonl`,
+`verdict.md`, `gate-archive/`), finished at about 23:37 UTC.
+
+**Verdict:** **"Does not conform".** Eight of the ten blocking findings are resolved: C1, C2,
+C4, C5 and L1–L4. C3 (success-only observations) and C6 (the dispatcher's claims) are partly
+resolved. The evidence versioning is a remaining blocker: CR-9 changed required schema fields
+while keeping version 2, and the launcher records PROFILE revision 5. The three archived
+integration passes are credible, and all 28 claims in each case match the published matrix.
+Should-fix notes: C9 fixed, with THEOREM.md's I-L and `ClientTls` text stale; C11 and C15 partly
+fixed (failure origin, the enrollment timeout, D-T9); C12–C14 and C16 substantially fixed; L5,
+L6 and L9 resolved by accurate qualification; L13 partly fixed. No sampled claim relies solely on
+`prove!`. **Disposition:** CR-10 (WORKSTREAMS.md): C3, C6 and the versioning remain. **Not
+re-reviewed.**
