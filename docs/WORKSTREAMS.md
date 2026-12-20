@@ -34,8 +34,8 @@ the claims, the evidence contract and departures from the frozen profile. Below,
      responses on that connection (F's adapter ordering).
 
    I-1, I-2 and I-4 stay tested only. I-8, I-D, I-L, T5, T5-deny and T5-lost are **reviewed,
-   conditional on R-TLS-HIST and R-APP**, with the reviewed argument stated apart from its
-   tested implementation premises. Published TLS security analyses are cited for the protocol,
+   conditional on R-TLS-HIST and R-APP**, and I-9 is **reviewed, conditional on R-TLS-HIST**,
+   with the reviewed argument stated apart from its tested implementation premises. Published TLS security analyses are cited for the protocol,
    not for this implementation.
 3. **T5-lost (comp. 9).** Prefix safety for interrupted runs; the exact recovery sequence only
    when P reaches `Recovered`.
@@ -43,7 +43,8 @@ the claims, the evidence contract and departures from the frozen profile. Below,
    and TLS CertificateVerify inputs. The formats are distinguishable and the I1 purposes
    (`CsrSelf`, `TlsServerCv`) distinct, so the signed-message conclusion stands. Attributing the
    finalize to P needs the association of the order's account with P's generated key, now a
-   stated premise of T5 (3). Each paper step lists its inherited hypotheses or the implication
+   stated premise of T5 (3) and **Open**, owner F. I-9's status is reviewed, conditional on
+   R-TLS-HIST. Each paper step lists its inherited hypotheses or the implication
    they come from. H-TAKEONCE joins T5's assumptions.
 5. **H-WRAP-SIGN and the bridge record (lib. 9).** The wrappers' postconditions prove `LogFull`
    with the log unchanged; "no signing call at capacity" is H-WRAP-SIGN's reviewed call
@@ -95,19 +96,33 @@ the claims, the evidence contract and departures from the frozen profile. Below,
     without silent loss or misattribution (14); the key authorization passed to the policy
     (15); the merged v2 evidence, manifest and completed build log archived with each gate
     result (16).
-  - **Consequences of rulings 1–4.** The emitted claims and rattle-cat's README follow
-    THEOREM.md's statuses. The review id becomes `astra-final-2026-12-20` (comp. 17).
+  - **I-7 (comp. 7).** Complete the reason for its status, which stays tested only.
+  - **The `ClientTls` fold (comp. 8).** Its invariant keeps the client role, configuration and
+    log identity, and the send relation is exported; otherwise README:92 is narrowed to the
+    established equations.
+  - **T5-lost's certificate URL (comp. 9).** Carry the valid order's certificate URL through the
+    trace theorem if that is cheap; otherwise record it as Open.
+  - **The account association (comp. 10).** That `O_P`'s account key is the key P generated is
+    **Open**, owner F.
+  - **The client's nonce (comp. 15).** A response without `Replay-Nonce` can leave the client
+    holding the preceding, stale nonce: implement WIRE.md's documented recovery, or revise it.
+  - **WIRE.md.** Its `--inject POINT` section is retitled to match ACME.md (ruling 8).
+  - **Claims.** The emitted claims and rattle-cat's README follow THEOREM.md's statuses,
+    including I-9's (rulings 1–4). The review id becomes `astra-final-2026-12-20` (comp. 17).
 - **B (PKI lead; lib. 1, 7).** The binding biconditional: `issue_by_*` prove `Binding` ↔ key or
   role mismatch, with the log unchanged, and `Signing(e)` only with a valid binding, with a
   plant that signs on mismatch. Records: the `same_issuer` precondition and the root AKI
   wording in the README, and the other record findings that name rattle-pki (lib. 8, 9,
   12–14).
-- **C (JOSE lead; lib. 3, 4).** Rerun the affected mutation plants in disposable copies and
-  make the scripts refuse the shared checkout; add the RFC 9964 BSD code-component notice for
-  the three extracts.
-- **D (TLS lead; lib. 2, 5, 6, 15).** Add the record known answers to `tlscli`'s closure; name
-  the proved client result `CFacts` throughout; list the remaining obligations as Open (they
-  are R-TLS-HIST's content); complete NOTICE and the donor register.
+- **C (JOSE lead; lib. 3, 4, 11, 14).** Rerun the affected mutation plants in disposable copies
+  and make the scripts refuse the shared checkout; add the RFC 9964 BSD code-component notice for
+  the three extracts. Also lib. 11 (the PEM equivalence's premise in the README) and lib. 14
+  (sibling-relative `tools/b` paths; both differential seeds' commands).
+- **D (TLS lead; lib. 2, 5, 6, 13–15).** Add the record known answers to `tlscli`'s closure;
+  name the proved client result `CFacts` throughout; list the remaining obligations as Open (they
+  are R-TLS-HIST's content); complete NOTICE and the donor register. Also lib. 13 (the exact plant
+  diffs kept in the repository, with the surrogate executable experiment separated from the proof
+  plants) and lib. 14 (both seeds' commands; `tools/b` paths).
 - **E (HTTP/1.1 lead; lib. 10).** Two README phrases: "exactly once" on arbitrary traces
   becomes the conditional theorem, and "nothing after a Fail" becomes "no subsequent dispatch
   or delivery".
