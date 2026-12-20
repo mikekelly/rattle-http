@@ -164,10 +164,32 @@ revision 2, §13). None blocks a running workstream.
   sign-off on the gate's **evidence**: the predating-entry plant does not carry an entry across
   operations (B1), plants 4 and 5a cannot reach their advertised paths in the driver (B2), and
   the README overstates the KeyGen contract (B3: below capacity, `None` is also possible). **No
-  contract that B, C or D2 compile against changes.** F is fixing all three and the should-fix
-  items now (stronger plants, full message known answers, a purpose-only plant, every public
-  conversion in the driver); the result will be recorded here. `docs/SPEC-REVIEW.md` for the DNS
-  twin is still to do.
+  contract that B, C or D2 compile against changes.** **Resolved at `fbe939b` (17:54 UTC; F's
+  worker, measured in a disposable worktree; rebuilt and retested by the A/F lead at 17:58 UTC: build exit 0, `cli/demo` SHA-256 `4490aafa85a5b872d4037de9c3675152b113135005f5b7e70f7548c815fea0c3`, all six test suites pass):** B3 (the README states KeyGen's three
+  implications exactly; new `generate_*_from(log, Rnd32)` never return `None` below capacity,
+  proved; `generate_*` call them), B1 (plant 3c: an earlier operation's verdict for the same tuple,
+  through the new proved `consumer::accept_next`, refused by proof), B2 (plants 4 and 5a rewritten
+  on `accept_next` with the driver's real `LogIds`, both refused by proof, their runtime paths
+  observed), S1 (CRI and TBS known answers and the full 146-octet CertificateVerify input), S2
+  (plant 2e changes only the purpose: proof-only), S3 (every public conversion in the driver), S4
+  (a literal external `entries.push`, a compiler error; 8a/8b measured on their proved mutant
+  executables per vector source; the disposable-worktree procedure), and the minors;
+  `shared/docs/SPEC-REVIEW.md` covers the DNS and message twins. 35 plants: 7 refused by the
+  compiler, 2 caught by tests (the bridge), the rest by proof, none by neither. **Additions only:**
+  `generate_*_from` and `consumer::accept_next` are new; no existing contract changed. S5 is
+  filed as F-CR5 below.
+
+**Proposed change from F (A/F lead), awaiting the orchestrator.**
+
+- **F-CR5 (THEOREM.md assumption ledger, H-WRAP-SIGN; after Astra F-R1 S5; affects B, C, D2, F).**
+  The primitive clears its fixed-size output buffer before signing, so on an error the recorded
+  `[]` is not "the bytes written by the call". Proposed wording: "In each `sign_*` wrapper of
+  `rattle_http_shared` there is exactly one call `sign_from_seed(seed, entry.message, [], rnd, out)`,
+  with the key's own seed. On every return of that call: the recorded `ok` is its `is_ok()`; if it
+  returned `Ok`, the recorded signature and the returned `Sig65`/`Sig87` are exactly the bytes it
+  wrote to `out`; if it returned an error, the entry records the signature `[]` and `ok = false`,
+  and the wrapper returns that error mapped to `SignError`, never `LogFull`." H-WRAP-KEYGEN's
+  wording still holds; its one call now sits in `generate_*_from`.
 
 **Proposed changes from F (A/F lead); ruled in CR-1.** None blocks the gate.
 
