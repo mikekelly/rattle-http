@@ -122,7 +122,7 @@ Every crypto-boundary row says how O1, O2 and O3 (INTERFACES.md) are discharged.
 
 | WS | Mandatory planted bugs |
 |---|---|
-| all crypto consumers | a decision with `verdict.valid` replaced by `true`; a verdict computed over a different message or key |
+| all crypto consumers | a decision that accepts without its `ok` log entry (`true` in place of the check); an entry for a different message, key, signature or purpose; an entry from before the operation or from another operation's log |
 | A | a second `Sign` on a repeated finalize; a completion accepted for a different `OperationId`; the reply before the commit; `Deny` still emits `Sign`; a bootstrap and an ACME serial colliding; `Reconcile(NotSigned)` accepted after `SignExecuted`; a `VerifiedCsr` accepted whose DER is not the finalize payload's |
 | B | a signed span off by one; SAN compared as a prefix; the anchor signature skipped; a CSR CA extension accepted; a non-minimal long-form length accepted |
 | C | a re-serialized signing input; the `url` check skipped; `kid` and `jwk` both accepted; a duplicate member accepted; non-canonical base64url accepted |

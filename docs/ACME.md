@@ -1,7 +1,9 @@
 # ACME retry and refusal semantics
 
-**Frozen by Wave 0, 20 December 2026, revision 2.** Revised after Astra's Wave 0 review
-(REVIEWS.md, W0-R1).
+**Frozen by Wave 0, 20 December 2026, revision 3.** Revision 2 followed Astra's Wave 0 review
+(W0-R1). Revision 3 followed its re-review (W0-R2) and covers reserved names, signer evidence,
+the recovery sequence, `badNonce` for a missing nonce, challenge acknowledgements, and retry at
+the same time.
 
 This is the observable behaviour that A's model and F's binding implement and prove. It is
 based on Astra's review §4, RFC 8555 §§6–8 (with verified errata) and Pebble `e06fce8` as a
@@ -44,16 +46,17 @@ chall:  pending ──(ack {})──► processing ──(ValidateChallenge resu
 | Scenario | HTTP and problem | Order afterwards | Five counters (emitted / actions / successes / signatures / commits) | Client's next step |
 |---|---|---|---|---|
 | Finalize, success | `200`, order `valid` with `certificate` URL | `valid` | 1/1/1/1/1 | POST-as-GET the certificate |
-| **Finalize reply lost after commit** | (the client sees an I/O error) | `valid` | 1/1/1/1/1, unchanged by recovery | Fresh nonce (HEAD newNonce), POST-as-GET the order, then the certificate. Identical DER. **Never another finalize.** |
+| **Finalize reply lost after commit** | (the client sees an I/O error) | `valid` | 1/1/1/1/1, unchanged by recovery | Exactly the recovery sequence: HEAD newNonce, then POST-as-GET of the order (repeated while `processing`), then POST-as-GET of the certificate. Identical DER. **Never another finalize.** |
 | Finalize while `processing` or `valid` | `403 orderNotReady` | unchanged | unchanged | Poll the order |
 | Finalize on `pending` | `403 orderNotReady` | `pending` | 0 | Complete the challenge, then poll |
 | CSR names ≠ order identifiers, prohibited key, bad CSR signature, extension requested, malformed DER, CSR DER ≠ the finalize payload's | `400 badCSR` (the evidence records the `CsrError` kind) | **stays `ready`** | 0 | Fix the CSR and finalize again |
 | Challenge result invalid (`AlwaysInvalid`) | the ack reply shows challenge `invalid` with error `unauthorized`. The authorization and order become `invalid`. | `invalid` | 0 | New order |
-| Issuance policy denies | `403 unauthorized`, `detail` "issuance policy denied" | `invalid` with `error` | 0/0/0/0/0 (H8) | Final for this order |
+| Issuance policy denies (an accepted `PolicyResult(op, Deny)`) | `403 unauthorized`, `detail` "issuance policy denied" | `invalid` with `error` | 0/0/0/0/0. Under `DenyAll`, H8 makes this hold for every order. | Final for this order |
+| newOrder for a reserved name (`cat.test`, H12) | `400 rejectedIdentifier` | no order created | 0 | — |
 | Policy result lost (`before_reservation`) | `500 serverInternal` | `invalid` | 0, no serial | New order |
 | Sign token not executed (`after_reservation`) | `500 serverInternal` | `invalid` | 1/0/0/0/0, serial burned | New order |
 | Signing fails definitely (`SignError`) | `500 serverInternal` | `invalid` | 1/1/0/0/0 | New order |
-| Signing outcome uncertain (`after_signing`) | `500 serverInternal` | stays `processing` (H4) | 1/1/1/0/0 (F's signer record shows the success) | Poll. It resolves only by an operator `Reconcile(FoundSignature)`, which brings `signatures` and `commits` to 1. `NotSigned` is refused because `SignExecuted` was recorded. |
+| Signing outcome uncertain (`after_signing`) | `500 serverInternal` | stays `processing` (H4) | 1/1/1/0/0. The success is counted from the signer's production record, not from any delivered message. | Poll. It resolves only by an operator `Reconcile(FoundSignature(e))`, with `e` that same production record, which brings `signatures` and `commits` to 1. `NotSigned` is refused: it needs a recorded `NotInvoked(op)`. |
 
 ### Request errors, in dispatch order
 
@@ -65,14 +68,14 @@ The first check that fails decides the response. Every row carries a fresh `Repl
 | 2 | `Content-Type: application/jose+json` (F) | `415` |
 | 3 | Body within limits (F) | `413` |
 | 4 | Bounded parse of the protected header (F, through C's decoder) | `400 malformed`. No nonce identified. |
-| 5 | **Nonce invalidated now** (F). Unknown or already used. A malformed base64url nonce. | `400 badNonce`, with a fresh usable nonce. A malformed nonce is `400 malformed`. |
+| 5 | **Nonce invalidated now** (F). A missing, unknown or already-used nonce. A malformed base64url nonce. | `400 badNonce`, with a fresh usable nonce, for missing, unknown or used. `400 malformed` for a malformed nonce. |
 | 6 | `alg` is `ML-DSA-65` (C) | `400 badSignatureAlgorithm`, with `algorithms: ["ML-DSA-65"]` |
 | 7 | `jwk` is a valid AKP ML-DSA-65 public key (C) | `400 badPublicKey` |
 | 8 | Header and envelope well-formed, with exactly one of `jwk` or `kid` (C) | `400 malformed` |
 | 9 | Protected `url` equals the advertised URL exactly (C) | `401 unauthorized`, with `WWW-Authenticate: ACME` per RFC 9110 §11.6.1 / §15.5.2 |
 | 10 | `kid` resolves to an existing account (F) | `400 accountDoesNotExist` |
 | 11 | Signature verifies (C, through I1) | `401 unauthorized` (with `WWW-Authenticate`) |
-| 12 | Typed payload decode: POST-as-GET is empty, an ack is exactly `{}`, unknown members are refused except where RFC 8555 says to ignore them (F) | `400 malformed` |
+| 12 | Typed payload decode (F):<br>• POST-as-GET is exactly the empty payload.<br>• A challenge response is **any JSON object**, its members ignored (§7.5.1). Our client always sends `{}`.<br>• newOrder and finalize refuse unknown members.<br>• newAccount for a known key ignores every field. | `400 malformed` |
 | 13 | The principal owns the resource, checked before any status is disclosed (A, H9) | `403 unauthorized` (`404` for an unknown resource id) |
 | 14 | A known `jwk` on newAccount | `200` with the existing account URL in `Location`. Submitted account fields are ignored (RFC 8555 §7.3.1). |
 
@@ -81,11 +84,12 @@ ignores the fields of a newAccount with a known key, and the members of a challe
 object, as RFC 8555 §7.3.1 and §7.5.1 require.
 
 **Retry after `badNonce`.** A retry of the **same logical request** with the nonce from the
-`badNonce` response has the same lifecycle effect as a first-time success. A proves this over
-its model, with nonces outside the model. Equivalence is stated on the **lifecycle projection**
-of the state (accounts, orders, authorizations, challenges, reservations, store and counters),
-at the same `now`, or a later `now` before any expiry boundary. F proves the nonce side. The
-client always uses the nonce from the latest response.
+`badNonce` response has the same lifecycle effect as a first successful request **evaluated at
+the retry's own `now`**. Equivalence is stated on the **lifecycle projection** of the state:
+accounts, orders, authorizations, challenges, reservations, store and counters, with values
+derived from `now` (expiry, validity) computed at that retry time. A proves this over its model,
+with nonces outside the model, and F proves the nonce side. The client always uses the nonce
+from the latest response.
 
 ## newOrder is not idempotent
 

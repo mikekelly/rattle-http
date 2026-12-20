@@ -82,5 +82,56 @@ These are carried to the orchestrator's report.
     implemented;
   - decision 11, approval of mixed-licence distribution.
 
-**Commits.** rattle-http `docs: Wave 0 revision 2` and rattle-cat `harness: launcher,
-correlated cases`. See each repository's `git log`.
+**Commits.** rattle-http `82977dc` (revision 2) and rattle-cat `60d9251`.
+
+**Correction after W0-R2.** The disposition table above marked findings 1, 3, 4, 5, 8, 9 and 10
+"Fixed". Astra's re-review judged them **partly resolved**. Revision 3, below, carries what
+remained.
+
+## W0-R2: Astra 6.3 (high), focused re-review of revision 2
+
+**What was reviewed.** `rattle-http@82977dc` and `rattle-cat@60d9251`.
+
+**The run.** The question, events and verdict are in
+`/home/ubuntu/code/rattle/logs/astra-w0-r2/`. The run was read-only, with no builds and no tests
+executed.
+
+**Verdict:** "Conditional release of Wave 1." Release the limited Wave 1: A's abstract twin and
+transition table, F's shared crate and I1 demonstrator, B's read-only design, and D1 under W0-2.
+First issue a short corrective notice, W0-3, with four decisions. Do **not** yet authorize
+implementation against I1 downstream, or accept the harness as the final integration gate.
+
+The blocking findings of W0-R1, as Astra assessed them after revision 2:
+
+- **Resolved:** 2, 6, 7 and 11.
+- **Partly resolved:** 1, 3, 4, 5, 8, 9 and 10.
+- **Not resolved:** none.
+
+The `CryptoLog` design is sound as a direction under Rattle's semantics: ordinary runtime
+vectors have a list model, while only `Seen` lets a proof choose. But it needed exact
+append-only equations and operation provenance, and the demonstrator gate needed strengthening.
+
+**Disposition: revision 3 (W0-3).** It covers the four release decisions and the cheap
+corrections. The larger harness work is carried as explicit F obligations, each needing
+regression tests before the integration gate can count.
+
+| W0-R2 item | Disposition |
+|---|---|
+| Finding 1: the `CryptoLog` contract | **Fixed in the documents.** There are per-operation logs with unique ids (`new_log`), exact old-to-new list equations on every return path of every wrapper (key generation included), and capacity-guarded appends. A full log preserves the old log and fails closed. Decisions refer to the operation's own log and id. **The demonstrator gate is strengthened** to Astra's table: a two-sided, non-vacuous consumer contract; real positive and negative verifications in a linked driver; and refusals of predating entries, other operations' entries, log replacement, forged entries and capacity. Each is classified as a compiler, proof or test failure. It is still a **hard gate**. |
+| B1: exclusive `cat.test` | **Fixed.** H12 reserves `cat.test`, so ACME issues only for `example.test` (`rejectedIdentifier` otherwise). The bootstrap leaf is pinned through A-BOOT, P checks every CA connection against it, and I-8 now rests on the pin. |
+| B2: five-counter events | **Fixed in the documents.** The signer appends `Invoked` or `NotInvoked` to its own history, and its per-execution log entry is the production record. `sign_successes` is counted from it. `SignExecuted`, `SignCompleted`, `Reconcile(FoundSignature)` and `Reconcile(NotSigned)` are each accepted only against that evidence. The transition reads the signer history as state. |
+| B3: denial and recovery premises | **Fixed.** H8 is a `DenyAll` history invariant, and `invalid` by denial requires an accepted `Deny`. `Downloaded`, `Installed` and `Recovered` are separate states. Recovery is HEAD newNonce, then POST-as-GET of the order, then of the certificate. Progress requires successful primitive outcomes and lifetimes measured from creation. |
+| B4: build provenance | **F obligation (W0-3)**, a manifest bound to the build, checked before launch. **Done now:** the compiler digest must equal the pinned digest (all zeros is refused), and the `sha256` worktree is in the repo list. The pathname check is labelled a placeholder. |
+| B5: observation attribution | **F obligation (W0-3).** Split server-produced from client-observed facts, have `enroll` report both sides of the origin, and validate fragment ownership per category. This needs schema v2. |
+| B6: contradictory histories | **Done now, as regression tests:** delivery and method checks, required lifecycle transitions per scenario, anchor equality with the run root, serials grouped by actual issuer, the HEAD-first recovery, the finalize method and policy, the deny transition, and H12. 36 tests pass. **F obligation:** resource references tying the poll and download to the finalized order, in schema v2. |
+| S1: I2 completeness and bootstrap | **Fixed.** Completeness is qualified by capacity and the primitive's result, there is a CSR-less `prepare_bootstrap_leaf`, the preparation postconditions are stated, and `ApprovedLeafProfile` is the unique phase-1 profile |
+| S2: EUF-CMA wording | **Fixed.** I-R concludes the TBS and key, I-9 the signed CertificateVerify input, and H-MLDSA-SIGN is qualified by `Ok` |
+| S3: ACME refusal and retry | **Fixed.** A missing nonce is `badNonce`, a challenge response is any object with members ignored, the authentication order matches the error table, and retry is compared at the retry's own time |
+| S4: schema v2 | **F obligation (W0-3)**, through the change procedure |
+| S5: external checks | **F obligation (W0-3)**: the version check, negotiated-parameter checks, fingerprint correlation and the recipe |
+| S6: launcher and slice | **Done now.** The launcher inherits `RATTLE_SLICE` and reports `not_run_under_slice_lock`, and the gate command runs through `slice-lock` |
+| Minor items | **Fixed:** SKI removed from H-SHA256, serials at most 8 octets, the request-target limit separated from the request line, H1–H12 used consistently, the gate command includes `--require-integration`, the mutation wording is log-based, and the manifest admission wording fits the mixed-licence model |
+| Deferred to plan (13, 16, 17, 18, 20) | **Accepted by Astra.** For 16 and 17 it set conditions, now met in W0-3: the signer events, the reserved identity and the denial premises are frozen. The ACME resource surface still needs Mike's subset decision before A and F freeze their shared types. |
+
+**Not re-reviewed.** Revision 3 has not had a third Astra pass. The final programme review
+covers it, and so do A's and F's plan reviews, which take W0-3 as a binding input.

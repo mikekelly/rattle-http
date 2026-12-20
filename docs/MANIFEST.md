@@ -17,8 +17,9 @@ distribution, and every third-party file is identified as such.
 A file may enter a **releasable tree** only if one of these holds:
 
 - It is written here.
-- It is copied or ported from a donor whose licence permits MIT redistribution, and recorded in
-  that repository's `SOURCES.md`, its `NOTICE` and `docs/PORTING.md`, file by file.
+- It is copied or ported from a donor whose licence permits redistribution in this
+  mixed-licence model, under its own terms: MIT, Apache-2.0, or their disjunction. It is also
+  recorded in that repository's `SOURCES.md`, its `NOTICE` and `docs/PORTING.md`, file by file.
 
 Each record gives the donor, the pin, the path, the licence, and what was changed.
 

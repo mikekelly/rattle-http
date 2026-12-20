@@ -1,6 +1,6 @@
 # Phase-1 profile
 
-Frozen by Wave 0, 20 December 2026, **revision 2**, after Astra's Wave 0 review (REVIEWS.md W0-R1). The revision changed CCS and SNI, the DNS rules, the size table, the deviations, the HTTP dispositions and PEM. This is the one profile that every phase-1 run uses: the
+Frozen by Wave 0, 20 December 2026, **revision 3**. Revision 2 followed Astra's Wave 0 review (REVIEWS.md W0-R1) and changed CCS and SNI, the DNS rules, the size table, the deviations, the HTTP dispositions and PEM. Revision 3 followed its re-review (W0-R2) and covers reserved names, the bootstrap pin, serial length, the request-target limit and challenge responses. This is the one profile that every phase-1 run uses: the
 TLS, ACME, JOSE, PKI and HTTP choices, and the size limits. A change goes through
 [CONVENTIONS.md, "Changing a frozen document"](CONVENTIONS.md#changing-a-frozen-document).
 
@@ -113,7 +113,9 @@ exactly.
 - Every POST response, success or error, carries exactly one fresh `Replay-Nonce`. So does `badNonce`.
 - POST bodies must be `Content-Type: application/jose+json`.
 - Errors are `application/problem+json` with `urn:ietf:params:acme:error:*` types.
-- POST-as-GET means a payload of exactly zero bytes. A challenge acknowledgement is exactly `{}`, and the two are told apart.
+- POST-as-GET means a payload of exactly zero bytes. A challenge response is any JSON object, with its members ignored (RFC 8555 §7.5.1). Our client sends `{}`. The two are told apart by their payloads.
+- **Reserved names.** `cat.test` is reserved for bootstrap (H12). newOrder for it gets `400 rejectedIdentifier`, and phase 1 issues ACME certificates only for `example.test`.
+- **The bootstrap channel.** It carries the root **and the `cat.test` leaf**. The client pins every CA connection to that exact leaf.
 
 **Challenge.**
 
@@ -174,7 +176,7 @@ byte-identical.
 | SKI / AKI | SKI | SKI, AKI(keyid) | AKI(keyid) |
 
 - `<run-id>` is 16 lower-case hex characters.
-- Serial numbers come from a counter for each issuer, starting at 1, as a minimal positive DER INTEGER of at most 9 octets.
+- Serial numbers come from a counter for each issuer, starting at 1, as a minimal positive DER INTEGER of at most 8 content octets (values below 2^63 never need a leading zero octet).
 - The issuer refuses to allocate past 2^63 − 1. Serials are unique within one issuer lifetime. No cross-restart claim is made.
 - Leaf extensions come **only** from the approved profile. Nothing in a CSR is copied except its public key and its requested names, and those only after they match the order.
 
@@ -271,7 +273,8 @@ truncation.
 | JWS signature | exactly 3,309 B (4,412 characters) | 3,309 | — | `malformed` | C |
 | JWS flattened JSON | 32,768 B | ~26,600 at the decoded limits; ~14,800 for a real finalize | — | `413` | C, F |
 | JSON | depth 4; 16 members per object; 16 items per array; 64 nodes in total; strings 16,384 B | — | — | `malformed` | C |
-| HTTP request line / status line | 2,048 B | < 300 | — | `414` / client `Fail` | E |
+| HTTP request-target | 2,048 B | < 120 | — | `414` | E |
+| HTTP request line / status line | 2,100 B (method, target, version) / 512 B | < 300 / < 40 | — | `400` / client `Fail` | E |
 | HTTP field line | 4,096 B | < 300 | — | `431` | E |
 | HTTP field count | 32 | < 12 | — | `431` | E |
 | HTTP head | 8,192 B | < 1,000 | — | `431` / client `Fail` | E |

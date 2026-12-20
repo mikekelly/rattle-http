@@ -1,7 +1,12 @@
 # Frozen interfaces I0–I5
 
-**Frozen by Wave 0, 20 December 2026, revision 2.** Revised after Astra's Wave 0 review
-(REVIEWS.md, W0-R1). The main changes are listed below.
+**Frozen by Wave 0, 20 December 2026, revision 3.** Revision 2 followed Astra's Wave 0 review
+(REVIEWS.md, W0-R1). Revision 3 followed its re-review (W0-R2) and adds four things:
+
+- per-operation `CryptoLog`s with exact list equations;
+- the signer's production record as the evidence for `sign_successes`;
+- reserved bootstrap names;
+- corrected denial and recovery premises. The main changes are listed below.
 
 - **The verdict records.** Verdicts are no longer `Seen` snapshots, which own nothing and can be
   chosen by a proof by hand. Every cryptographic result is now an entry in a **runtime,
@@ -98,11 +103,26 @@ pub struct Rnd32([u8; 32]);    // made only by `Entropy`
 
 ```rust
 // rattle_http_shared::sig
-pub struct CryptoLog { entries: Vec<Entry> }       // private fields: only this crate appends
+pub struct CryptoLog { id: LogId, entries: Vec<Entry> }   // private fields; not Clone; only this crate appends
 pub struct Entry { op: Op /* KeyGen | Sign | Verify */, purpose: Purpose, public: PublicKey /* 65 or 87 */,
                    message: Vec<u8>, signature: Vec<u8>, ok: bool }
-pub const LOG_LIMIT: usize = 4096;                 // a full log makes every wrapper fail closed (ok = false)
+pub struct LogIds { next: u64 }                           // one per process, owned by main; ids never repeat
+pub fn new_log(ids: &mut LogIds) -> CryptoLog
+  ensures { result.entries ≡ [] × result.id ≡ ids.old.next × ids.new.next ≡ ids.old.next + 1 }
+pub const LOG_LIMIT: usize = 256;                         // per operation
 ```
+
+**Per-operation logs.**
+
+- **Opening.** Every operation opens its own log with `new_log` when it starts, and records the
+  log's `id`. An operation is one TLS connection, one ACME request dispatch, one signer
+  execution or bootstrap.
+- **Ownership.** The operation's state owns the log by move. Logs are never shared, cloned or
+  transferred.
+- **What decisions are proved against.** "An `ok` entry for exactly (purpose, key, message,
+  signature) in the operation's own log, whose `id` is the one recorded at the start". A fresh
+  log is empty, so an entry that predates the operation, or belongs to another operation, cannot
+  satisfy this. Replacing the log changes the `id`.
 
 **Why a runtime log.** A `Seen` owns nothing, and a proof by hand in any crate can pick what it
 saw (Rattle THREAT_MODEL_DETAILS). An `Entry` is a runtime value. Only the wrapper functions'
@@ -116,14 +136,24 @@ each holding the message and signature. That is acceptable for a test CA, and it
 | `CertIssue` | `RootKey` or `IntermediateKey` / `Public87` | the original DER of `TBSCertificate` |
 | `TlsServerCv` | `TlsLeafKey` / `Public65` | 0x20 × 64 ‖ "TLS 1.3, server CertificateVerify" ‖ 0x00 ‖ TH, where TH is the SHA-384 of the transcript through Certificate (RFC 9846 §4.5.2) |
 
+Every wrapper gives an **exact old-to-new equation on every return path**. Appending happens
+only below capacity.
+
 ```rust
 pub fn verify_tls_cv(log: &mut CryptoLog, pk: &Public65, th: &[u8; 48], sig: &Sig65) -> bool
-  ensures { log.new ≡ log.old ++ [Entry(Verify, TlsServerCv, pk.now, specs.msg.tls_cv th.now, sig.now, result)]
-            ⊎ (length log.old ≥ LOG_LIMIT × log.new ≡ log.old × result ≡ false) }
+  ensures { log.new.id ≡ log.old.id }
+  ensures { length log.old.entries < LOG_LIMIT →
+              log.new.entries ≡ log.old.entries ++ [Entry(Verify, TlsServerCv, pk.now, specs.msg.tls_cv th.now, sig.now, result)] }
+  ensures { length log.old.entries ≥ LOG_LIMIT → log.new.entries ≡ log.old.entries × result ≡ false }
 pub fn sign_tls_cv(log: &mut CryptoLog, k: &TlsLeafKey, th: &[u8; 48], rnd: Rnd32) -> Result<Sig65, SignError>
-  ensures { result ≡ Ok s  → log.new ≡ log.old ++ [Entry(Sign, TlsServerCv, k.public, specs.msg.tls_cv th.now, s, true)] }
-  ensures { result ≡ Err _ → no entry has ok ≡ true for this call }
-// Same shape: sign_jws / verify_jws, sign_csr / verify_csr_sig, sign_tbs_root / sign_tbs_intermediate / verify_tbs.
+  ensures { log.new.id ≡ log.old.id }
+  ensures { result ≡ Ok s → length log.old.entries < LOG_LIMIT
+            × log.new.entries ≡ log.old.entries ++ [Entry(Sign, TlsServerCv, k.public, specs.msg.tls_cv th.now, s, true)] }
+  ensures { result ≡ Err LogFull ↔ length log.old.entries ≥ LOG_LIMIT }
+  ensures { result ≡ Err LogFull → log.new.entries ≡ log.old.entries }
+  ensures { result ≡ Err e × e ≢ LogFull → log.new.entries ≡ log.old.entries ++ [Entry(Sign, TlsServerCv, k.public, specs.msg.tls_cv th.now, [], false)] }
+// Same shape: sign_jws / verify_jws, sign_csr / verify_csr_sig, sign_tbs_root / sign_tbs_intermediate / verify_tbs,
+// and generate_* (Entry(KeyGen, purpose, public, [], [], ok)).
 pub enum SignError { InvalidSigningKey, RejectionSampling, ContextTooLong /* not proved unreachable */, LogFull }
 ```
 
@@ -146,17 +176,34 @@ with ctx = empty. Algorithms 2 and 3 form M′ = 0 ‖ 0 ‖ M internally, once.
 for calls that return**: termination of `sign`, `verify` and key generation is not proved
 (rattle-mldsa marks all eight public functions `#[partial]`).
 
-**The I1 demonstrator** is F's Wave-1 gate. A proved Rattle program links the shared crate and
-a consumer `accept(log, pk, M, sig) -> bool`. Its contract is "true ⇒ an `ok` Verify entry for
-exactly (pk, M, sig) appended by this call". The checker, or the compiler, must refuse each of
-these:
+**The I1 demonstrator** is F's Wave-1 gate. **No consumer implements against I1 until it
+passes.**
 
-- (a) `return true`;
-- (b) checking an entry for a different message;
-- (c) constructing or pushing an `Entry` from outside the crate.
+- **The program.** A proved Rattle program, `cli/demo`, links the shared crate and a consumer,
+  `accept(op: &mut Operation, pk, M, sig) -> bool`.
+- **The consumer's contract.** It is two-sided and non-vacuous: `result ≡ true` exactly when the
+  operation's own log, with its recorded `id`, gained an `ok` Verify entry for exactly
+  (pk, M, sig) during this call.
+- **What it must observe.** The linked driver runs genuine successful and unsuccessful
+  verifications, on ACVP vectors and a changed signature, and must report both correctly.
+- **What must be refused.** Each row is recorded as a compiler diagnostic, a proof failure or a
+  test failure:
 
-If (c) cannot be enforced, F switches to an owned ghost resource (`std::algebra`) with the same
-contract. The switch is recorded in REVIEWS.md.
+| Change | Must be refused by |
+|---|---|
+| `accept` returns `true` unconditionally | proof |
+| an entry for a different message, key, signature or purpose | proof |
+| an identical `ok` entry that predates the operation (from an earlier log) | proof |
+| an `ok` entry from another operation's log | proof |
+| replacing, truncating or altering the log inside a call | proof (the list equations) |
+| constructing or pushing an `Entry` from outside the crate | compiler (privacy) |
+| reaching `LOG_LIMIT` on verify and on sign | test, plus proof that it fails closed with the old log kept |
+| a wrapper that ignores the primitive's result | test: Wycheproof and ACVP rejection vectors (this is the reviewed bridge) |
+
+If operation-specific provenance cannot be established with runtime logs, F switches to an
+owned ghost resource with a shared identity and composition laws (`std::algebra`,
+`library/core/src/algebra.rt`). A bare ghost value is not enough. The switch is recorded in
+REVIEWS.md.
 
 **Entropy and time.**
 
@@ -191,7 +238,8 @@ pub fn verify_csr(log: &mut CryptoLog, der: &[u8], order_names: &DnsNameSet, pro
     -> Result<VerifiedCsr, CsrError>
   ensures { result ≡ Ok c → c.der ≡ der.now × c.names ≡ order_names.now × c.public ∉ prohibited.now
             × log.new[c.sig_entry] ≡ Entry(Verify, CsrSelf, c.public, specs.csr.cri_span der.now, specs.csr.sig der.now, true) }
-  ensures { completeness: an Accepts CSR with matching names, an allowed key and a valid signature → Ok }
+  ensures { completeness: an Accepts CSR with matching names and an allowed key, given log capacity, gives Ok
+            exactly when the CsrSelf Verify entry that it appends is ok (no hidden refusal) }
 ```
 
 `prohibited` is every public key that C knows: all account keys, both issuer keys, and the
@@ -218,9 +266,14 @@ pub fn assemble(log: &CryptoLog, p: PreparedCertificate, sig: &Sig87, sig_entry:
 ```
 
 `SerialAlloc` is a linear token from the issuer's serial counter, and it is consumed. There is
-one counter per issuer, shared by bootstrap and ACME issuance (H2). `bootstrap` uses
-`prepare_root`, `prepare_intermediate` and `prepare_leaf` for the `cat.test` leaf, through a
-CSR built by `build_csr`.
+one counter per issuer, shared by bootstrap and ACME issuance (H2).
+
+**Bootstrap uses no CSR.** It calls `prepare_root`, `prepare_intermediate` and
+`prepare_bootstrap_leaf`. The last takes the `cat.test` `TlsLeafKey`'s public key and the
+reserved name directly. Each of the three has the same postconditions as `prepare_leaf`: the
+`encode_tbs` equation of its own model, the serial from its token, the issuer, the validity
+window of PROFILE.md's table, and the DER cap. `ApprovedLeafProfile` is the **unique** phase-1
+leaf profile, a unit type, so `leaf_model` needs no further profile input.
 
 ```rust
 pub struct ValidatedPeer { leaf_der: Vec<u8>, intermediate_der: Vec<u8>, leaf_public: Public65, identity: DnsName,
@@ -401,11 +454,23 @@ enum Effect { ValidateChallenge(ChallengeId, Attempt, KeyAuthorization),
   `Reservation { op, order, account, issuer, serial, csr, profile, tbs = prepare_leaf(csr, issuer, serial, now, profile).tbs }`.
   The serial is allocated in the same transition.
 - **The signing effect.** `Sign` carries a `SignAuthorization { op, tbs }`, which only this
-  transition can create. The signer's only entry point consumes one token and calls
-  `sign_tbs_intermediate` once, reporting `SignExecuted` and then `SignCompleted`.
-- **Completion.** `SignCompleted(op, Signed(sig, e))` is accepted only for a reservation in
-  `Signing` with `SignExecuted` recorded, and only if the log entry `e` is
-  `(Sign, CertIssue, intermediate.public, reservation.tbs, sig, true)`.
+  transition can create.
+- **The signer.** It is F's proved component, owning the issuer keys. Its only entry point
+  consumes one token, opens the signer execution's own `CryptoLog`, and **appends
+  `Invoked(op)` to its `SignerHistory`** before calling `sign_tbs_intermediate` once. The
+  history is append-only and private, like the log. The call's log entry is **the production
+  record**: an `ok` `(Sign, CertIssue, intermediate.public, tbs, sig)` entry exists exactly
+  when the primitive returned a signature.
+- **Dropping a token.** A token that the signer drops without calling appends
+  `NotInvoked(op)`. Only the signer's own code path can append it.
+- **What A's transition sees.** It reads the `SignerHistory` and the signer logs as part of its
+  state. Every signing input is accepted only against them:
+  - **`SignExecuted(op)`** only if `Invoked(op)` is recorded.
+  - **`SignCompleted(op, Signed(sig, e))`** only if `e` is that operation's `ok` production
+    record with `tbs = reservation.tbs` and signature `sig`.
+  - **`Reconcile(op, FoundSignature(e))`** only for that same recorded production entry.
+  - **`Reconcile(op, NotSigned)`** only if `NotInvoked(op)` is recorded. The absence of a
+    delivered notification is never evidence of non-execution.
 - **Commit.** Then `assemble` builds the DER, the store inserts it, and the reply is produced
   in the same transition.
 
@@ -416,7 +481,7 @@ earlier three-counter accounting.
 |---|---|
 | `sign_effects_emitted` | the transition emits `Sign(token)` |
 | `sign_actions` | `SignExecuted(op)` is accepted (the signer called `sign_tbs_intermediate`) |
-| `sign_successes` | the signer's call returned `Ok`. F reports it in `SignCompleted(Signed)`, or, when the completion is lost or uncertain, in F's signer record. |
+| `sign_successes` | an `ok` production record exists in the signer's log for the operation. It is counted from that record, independently of whether any completion is delivered. |
 | `signatures` | a matching signature is accepted, by `SignCompleted(Signed)` or `Reconcile(FoundSignature)`, at most once per operation |
 | `commits` | DER is inserted in the immutable certificate store |
 
@@ -432,10 +497,11 @@ specification.
 | H5 | A success reply for a finalize, or a `valid` order, implies `commits = 1` in that state, with the committed DER equal to `encode_cert(reservation.tbs, alg87, sig)` |
 | H6 | Committed DER never changes. A `valid` order never changes status. Issuance facts never change, while availability can. |
 | H7 | A `Sign` for order O implies all of the following: a `Finalize` for O was accepted while O was `ready`, from O's owner; every authorization of O was `valid` and unexpired at that finalize's `now`; the stored `PolicyRequest` holds a `VerifiedCsr` whose DER is the finalize payload's CSR, with exactly O's names and a key outside `known_keys`; and the accepted `PolicyResult` for that request was `Approve` |
-| H8 | `Deny` gives zero `Sign` for that order. The order becomes `invalid`. |
+| H8 | Under the `DenyAll` policy configuration, ACME `sign_effects_emitted` is 0 for every order, ever. That is a history invariant with no premise. An order becomes `invalid` by denial only when a matching `PolicyResult(op, Deny)` is accepted. |
 | H9 | Ownership is checked **before** any status is disclosed. Replies about an order, authorization, challenge or certificate go only to its owner. |
 | H10 | A finalize on an order that is not `ready` returns `orderNotReady` and changes nothing except expiry processing, which is applied first at `now`. A `badCSR` leaves the order `ready`. |
 | H11 | **Staged key sets.** At bootstrap, the root, intermediate and `cat.test` keys are pairwise distinct. At newAccount, the key ∉ the issuer keys ∪ the TLS leaf keys ∪ every CSR key already accepted. At CSR acceptance, the key ∉ the account keys ∪ the issuer keys ∪ the TLS leaf keys. So no key ever serves two roles in C's lifetime. |
+| H12 | **Reserved names.** `cat.test` belongs to bootstrap only. newOrder for a reserved name is refused (`rejectedIdentifier`), and no reservation, `PolicyRequest` or `prepare_leaf` input ever names one. Phase 1 issues ACME certificates only for `example.test`. |
 
 **Expiry.** Pending and ready orders, and pending authorizations, expire 1 h after creation and
 become `invalid`. `processing` (including Uncertain) and `valid` orders do not expire. A
@@ -461,9 +527,11 @@ deliverable is that table, reviewed by Astra.
      limits. Its `nonce` is **invalidated immediately**, whatever happens next
      (RFC 8555 §6.5). An unparseable protected header is `malformed`, and no nonce can be
      identified;
-  3. C's `verify_jws(log, body, advertised URL, key lookup)`;
-  4. account resolution (`kid`) or newAccount (`jwk`);
-  5. the typed payload decode.
+  3. C's `verify_jws(log, body, advertised URL, key lookup)`. This runs, in ACME.md's error order,
+     the algorithm and key checks, then the header and URL checks, then key resolution through
+     `KeyLookup` (`kid` gives `accountDoesNotExist` when unknown, and `jwk` is allowed only on
+     newAccount), then the signature;
+  4. the typed payload decode.
 
   A refusal at any step reaches no transition (proved), and every response carries one fresh
   nonce. The ordered error table is in ACME.md.

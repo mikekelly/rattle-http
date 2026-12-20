@@ -1,6 +1,6 @@
 # Workstreams
 
-Frozen by Wave 0, 20 December 2026, **revision 2**, after Astra's Wave 0 review (REVIEWS.md W0-R1). There are seven workstreams. Each lead is an Opus 5.5 lead
+Frozen by Wave 0, 20 December 2026, **revision 3**. Revision 2 followed Astra's Wave 0 review (REVIEWS.md W0-R1), and revision 3 its re-review (W0-R2). There are seven workstreams. Each lead is an Opus 5.5 lead
 at extra-high effort, writes its own plan, has that plan reviewed by Astra before executing, and
 gets a conformance review on a fixed revision at the end. These documents are the shared
 starting point. Read them before planning: PROFILE, INTERFACES, THEOREM, ACME, MANIFEST and
@@ -9,6 +9,60 @@ CONVENTIONS.
 ## Changes affecting running workstreams
 
 Newest first. Each entry names the document, the section, and the workstreams that must act.
+
+**W0-3 (20 Dec, Wave 0 revision 3, after Astra's re-review W0-R2).** Astra released the limited
+Wave 1 on four decisions. They are now frozen, and they bind A's and F's plans.
+
+1. **`cat.test` is reserved for bootstrap (H12).** ACME issues only for `example.test`. The
+   bootstrap leaf is issued without a CSR (`prepare_bootstrap_leaf`), and is carried in the
+   bootstrap channel. P pins every CA connection to it.
+2. **The I1 demonstrator gate is strengthened.**
+   - **The logs.** Each operation has its own `CryptoLog` with a unique id. Every wrapper
+     return path has an exact list equation. Appending is capacity-guarded.
+   - **The tests.** The demonstrator table (INTERFACES.md I1) adds entries that predate the
+     operation, entries from other operations, log replacement and capacity.
+   - **The gate.** No consumer implements against I1 until it passes.
+3. **The five-counter event semantics are frozen.**
+   - The signer appends `Invoked` or `NotInvoked` to its own history.
+   - Its per-execution log entry is the **production record** behind `sign_successes`.
+   - `Reconcile(FoundSignature)` must cite that record, and `Reconcile(NotSigned)` requires
+     `NotInvoked`.
+4. **The denial and recovery premises are corrected.**
+   - H8 is a history invariant under `DenyAll`. `invalid` by denial requires an accepted `Deny`.
+   - `Downloaded`, `Installed` and `Recovered` are distinct states, and recovery is
+     HEAD newNonce, then POST-as-GET of the order, then of the certificate.
+   - Progress needs primitive outcomes that succeed, and lifetimes measured from creation.
+
+**F obligations before the integration gate can count.** These are carried from W0-R2. Each
+needs regression tests.
+
+- **Build provenance (B4).** A build manifest, produced by the trusted build, binds each driver
+  executable's digest to its source revisions, effective overrides, compiler digest (required
+  to equal `f33002fb…`, and never all zeros) and proof configuration. The launcher checks it
+  for equality before launching. The pathname heuristic is then removed. The `rattle-sha2`
+  `sha256` worktree joins the repo list.
+- **Observation attribution (B5).**
+  - Server-produced response facts are split from client-observed delivery facts, correlated
+    by connection, operation and resource.
+  - `enroll` reports both sides of the origin connection.
+  - Fragment ownership is validated per category before merging.
+- **Trace adequacy (B6).** Every W0-R2 §3 B6 example becomes an independent regression test:
+  - delivery and method checks on every step;
+  - required reservation and commit transitions;
+  - anchor equality;
+  - serials grouped by actual issuer;
+  - the HEAD-first recovery;
+  - resource references tying the poll and download to the finalized order.
+- **Schema v2 (S4), through the change procedure.** It has the complete deviation registry
+  (simulated validation, HTTP framing, strict PEM, and the rest), the hypothesis registry
+  (H-WRAP-*, I-R and others), and scenario-specific claim requirements, with `open` allowed
+  only for fixtures.
+- **External checks (S5).**
+  - Check OpenSSL's actual version, and use the run's anchor only.
+  - Check negotiated parameters explicitly, including ALPN.
+  - Compare the external chain's DER fingerprints with the observations.
+  - Check in the reproducible mixed-chain recipe.
+- **Slices (S6).** The launcher runs only under `slice-lock` and inherits `RATTLE_SLICE`.
 
 **W0-2 (20 Dec, Wave 0 revision 2): for D.** These follow from Astra's conformance check of the
 package against `rattle-tls/docs/PLAN.md`. They are **changes**, not confirmations.
@@ -57,8 +111,9 @@ the frozen package changes D1's plan (`rattle-tls/docs/PLAN.md`). The following 
 
 ## Wave 0 revision gate
 
-Astra recommended reopening Wave 0 before parallel implementation (REVIEWS.md W0-R1). The
-package now addresses its blocking findings in the documents. The following then hold.
+Astra's first review (W0-R1) reopened Wave 0. Its re-review of revision 2 (W0-R2)
+**conditionally released the limited Wave 1** on the four W0-3 decisions, which revision 3
+freezes. The following hold.
 
 - **D1 continues** unchanged, apart from W0-2.
 - **A starts** with its abstract twin and its first deliverable, the complete transition table
@@ -75,7 +130,7 @@ package now addresses its blocking findings in the documents. The following then
 
 | WS | Repo | Scope | Provides | Consumes | Wave | Slice |
 |---|---|---|---|---|---|---|
-| **A**: ACME lifecycle | `rattle-cat` (`acme/`) | Twin and checked transition function for accounts, orders, authorizations, challenges, reservations and signing completions. The H1–H11 history invariants, the five counters, and the complete transition table. | I4 | I0 types; I2 `VerifiedCsr`, `PreparedCertificate`, `prepare_leaf` and `assemble`, and C's `JwsVerified` (A-local abstract types, refined when B and C land) | 1 | 8-15 |
+| **A**: ACME lifecycle | `rattle-cat` (`acme/`) | Twin and checked transition function for accounts, orders, authorizations, challenges, reservations and signing completions. The H1–H12 history invariants, the five counters, and the complete transition table. | I4 | I0 types; I2 `VerifiedCsr`, `PreparedCertificate`, `prepare_leaf` and `assemble`, and C's `JwsVerified` (A-local abstract types, refined when B and C land) | 1 | 8-15 |
 | **B**: PKI and issuance | `rattle-pki` | Strict DER, X.509 and PKCS#10 subset twin; `build_csr`, `verify_csr`, `prepare_root`, `prepare_intermediate`, `prepare_leaf`, `assemble`, `bootstrap`, `validate_server` and `check_enrolled`. SKIs use SHA-384 (RFC 7093), so B does not depend on C. | I2 | I0/I1 (after the demonstrator) | 1 (read-only design pass), 2 (build) | 24-31 |
 | **C**: JOSE and codecs | `rattle-jose`, plus a `sha256` worktree of `rattle-sha2` | SHA-256 one-shot (HACL*), base64url and strict PEM (Verilith `text`), bounded JSON, AKP JWK, RFC 9964 thumbprint, `verify_jws` with `decode`, `sign_jws` | JOSE result (`JwsVerified`), codecs, SHA-256 for F's fingerprints | I0/I1 | 3 | 8-15, handed over from E at E's first milestone |
 | **D1**: TLS crypto substrate | `rattle-tls` | AES-256-GCM, HKDF-SHA-384 key schedule, record protection | record and schedule contracts to D2 | rattle-sha2 | 0 (**running**) | 16-23 |
@@ -147,7 +202,7 @@ duplicate signing.
 
 - An independent AnTT twin of the I4 state machine and of ACME.md's table and injection points.
 - A Rattle `transition` proved to refine the twin.
-- H1–H10 proved over every finite input sequence of the twin.
+- H1–H12 proved over every finite input sequence of the twin.
 - A checked driver that runs the success, deny, overlapping-finalize, lost-reply, uncertain and expiry traces.
 - `VerifiedCsr`, `PreparedCertificate`, `JwsVerified` and the signer are abstract parameters in the twin. In the implementation they are **A-local abstract types**, never `rattle_http_shared` stubs, with a refinement obligation discharged when B and C land.
 
@@ -159,7 +214,7 @@ duplicate signing.
 
 **Phase-1 exit criteria.**
 
-- H1–H11 are proved. The refinement is proved, including F's signer protocol refining the
+- H1–H12 are proved. The refinement is proved, including F's signer protocol refining the
   five-counter history.
 - The mandatory plants are recorded.
 - The `badNonce` retry equivalence is proved.
@@ -303,9 +358,11 @@ issuance decision and the actual presented credential, with every remaining assu
 
 - Create `rattle-http/shared` (`rattle_http_shared`) exactly per INTERFACES.md §0–I1, with
   its proved driver.
-- **The I1 demonstrator gate.** The checker refuses `return true`, a verdict for a different
-  message, and an `Entry` forged outside the crate. A test also shows that a wrapper ignoring
-  the primitive's result is caught.
+- **The I1 demonstrator gate.** This is the full table in INTERFACES.md I1: a non-vacuous
+  two-sided consumer contract; real successful and unsuccessful verifications in a linked proved
+  driver; and refusals of unconditional acceptance, mismatched entries, an entry that predates
+  the operation, an entry from another operation, log replacement, forged entries and capacity
+  overflow. It also shows that a wrapper ignoring the primitive's result is caught by tests.
 - Keep the launcher, the cases and evidence v1 in step with A's traces.
 
 **Waves 3–4 scope.**
@@ -315,7 +372,7 @@ issuance decision and the actual presented credential, with every remaining assu
 - The `ca` and `enroll` drivers. The `ca` driver's signer owns `RootKey` and `IntermediateKey` by move, and uses them only for bootstrap and for `SignAuthorization` tokens (I-5, I-R). The drivers follow the launcher protocol in the rattle-cat README.
 - Trust-anchor loading, and SHA-256 fingerprints (from C).
 - Fault injection.
-- The documented one-command run: `acceptance/run.py --provider command`.
+- The documented one-command run, through the slice lock: `rattle-http/tools/slice-lock 8-15 -- python3 -I acceptance/run.py --provider command --require-integration`.
 
 **First milestone (already met by Wave 0).** Executable trace fixtures and evidence validation.
 
