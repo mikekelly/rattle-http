@@ -1,6 +1,6 @@
 # Frozen interfaces I0–I5
 
-**Frozen by Wave 0, 20 December 2026, revision 3; W0-D2-1 applied** (I3 TLS client (3) reads "admitted" plaintexts; `LOG_LIMIT` prose; I2 `validate_server` log framing and `LogFull`, below). Revision 2 followed Astra's Wave 0 review
+**Frozen by Wave 0, 20 December 2026, revision 3; W0-D2-1 and the change rulings CR-1 applied** (CR-1, WORKSTREAMS.md: I1 log ids, entropy failure and KeyGen roles; I2 fallible preparation, `CsrError`, issuer binding and `issue_by_*`; I3 HTTP error responses; I4 `sign_actions`. I3 TLS client (3) reads "admitted" plaintexts; `LOG_LIMIT` prose; I2 `validate_server` log framing and `LogFull`, below). Revision 2 followed Astra's Wave 0 review
 (REVIEWS.md, W0-R1). Revision 3 followed its re-review (W0-R2) and adds four things:
 
 - per-operation `CryptoLog`s with exact list equations;
@@ -98,6 +98,9 @@ pub struct Rnd32([u8; 32]);    // made only by `Entropy`
   typing.
 - Distinctness of public keys across roles is a runtime check. The **staged key-set invariants**
   are in I4.
+- KeyGen entries record a purpose, not a role (CR-1, F-CR2): root and intermediate key generation
+  look alike in a log, and the TLS leaf key's records `TlsServerCv`. Role separation rests on the
+  key types (O1 by typing) and the staged key-set checks, never on KeyGen entries.
 
 ## I1. Signing and verification through a `CryptoLog`
 
@@ -106,7 +109,7 @@ pub struct Rnd32([u8; 32]);    // made only by `Entropy`
 pub struct CryptoLog { id: LogId, entries: Vec<Entry> }   // private fields; not Clone; only this crate appends
 pub struct Entry { op: Op /* KeyGen | Sign | Verify */, purpose: Purpose, public: PublicKey /* 65 or 87 */,
                    message: Vec<u8>, signature: Vec<u8>, ok: bool }
-pub struct LogIds { next: u64 }                           // one per process, owned by main; ids never repeat
+pub struct LogIds { next: u64 }                           // one per process (LogIds::take), owned by main; ids never repeat
 pub fn new_log(ids: &mut LogIds) -> CryptoLog
   ensures { result.entries ≡ [] × result.id ≡ ids.old.next × ids.new.next ≡ ids.old.next + 1 }
 pub const LOG_LIMIT: usize = 256;                         // per operation
@@ -123,6 +126,10 @@ pub const LOG_LIMIT: usize = 256;                         // per operation
   signature) in the operation's own log, whose `id` is the one recorded at the start". A fresh
   log is empty, so an entry that predates the operation, or belongs to another operation, cannot
   satisfy this. Replacing the log changes the `id`.
+- **Uniqueness of ids (CR-1, F-CR1).** `LogIds` has no public constructor; `LogIds::take` hands it
+  out once per process under a run-time guard. Id uniqueness within a process rests on that guard
+  (bridge H-TAKEONCE in THEOREM.md, reviewed and tested), not on a contract. The owned ghost
+  resource route at the end of I1 is not required in phase 1.
 
 **Why a runtime log.** A `Seen` owns nothing, and a proof by hand in any crate can pick what it
 saw (Rattle THREAT_MODEL_DETAILS). An `Entry` is a runtime value. Only the wrapper functions'
@@ -211,6 +218,8 @@ REVIEWS.md.
 - `FixtureEntropy` (SHAKE-256 of a public, named seed) is for fixtures only, declared in `run.fixture`.
 - `UnixTime(u64)` comes from `OsClock` (A-CLK) or `FixedClock` (fixtures only).
 - The time used by a transition is sampled once, at its start, by F, and passed in.
+- When entropy fails, `generate_*` returns `None` with the log unchanged and no primitive call
+  (CR-1, F-CR3). That is the frozen behaviour.
 
 ## I2. PKI (provider B)
 
@@ -243,27 +252,49 @@ pub fn verify_csr(log: &mut CryptoLog, der: &[u8], order_names: &DnsNameSet, pro
 ```
 
 `prohibited` is every public key that C knows: all account keys, both issuer keys, and the
-`cat.test` TLS leaf key. `CsrError` is one of `Malformed`, `UnsupportedProfile`,
-`NameMismatch`, `KeyProhibited` or `BadSignature`. Every kind is reported as `badCSR`, and the
-evidence records which.
+`cat.test` TLS leaf key. `CsrError` is one of `Malformed` (not the exact DER
+CertificationRequest envelope), `UnsupportedProfile` (any refusal inside a well-formed envelope,
+inner DER included), `NameMismatch`, `KeyProhibited`, `BadSignature` or `LogFull` (CR-1, B-CR4,
+B-CR8). The first five are reported as `badCSR`, and the evidence records which. A full log is
+never reported as `BadSignature`: `LogFull` maps to `serverInternal`.
 
 ```rust
 pub struct PreparedCertificate { tbs: Vec<u8>, issuer: IssuerId, serial: Serial, subject_public: PublicKey,
                                  ghost ok: { tbs ≡ specs.x509.encode_tbs (model …) } }
-pub fn prepare_root(pub87: &Public87, run_id, serial: SerialAlloc, now) -> PreparedCertificate
-pub fn prepare_intermediate(root: &IssuerInfo, pub87: &Public87, run_id, serial: SerialAlloc, now) -> PreparedCertificate
-pub fn prepare_leaf(csr: &VerifiedCsr, issuer: &IssuerInfo /* name, SKI, notAfter, IssuerId */, serial: SerialAlloc,
+pub fn prepare_root(pub87: &Public87, run_id, serial: SerialAlloc, now) -> Result<PreparedCertificate, IssueError>
+pub fn prepare_intermediate(root: &IssuerInfo, pub87: &Public87, run_id, serial: SerialAlloc, now) -> Result<PreparedCertificate, IssueError>
+pub fn prepare_leaf(csr: &VerifiedCsr, issuer: &IssuerInfo /* name, SKI, public key, role, notAfter, IssuerId */, serial: SerialAlloc,
                     now: UnixTime, profile: &ApprovedLeafProfile) -> Result<PreparedCertificate, IssueError>
   ensures { result ≡ Ok p → p.tbs ≡ specs.x509.encode_tbs (specs.x509.leaf_model issuer serial
                  (now − 60, min (now + 86400) issuer.not_after) csr.public csr.names)
             × p.serial ≡ serial.value × p.issuer ≡ issuer.id × specs.x509.cert_len87 (length p.tbs) ≤ 8192 }
   ensures { now + 86400 ≤ issuer.not_after is not required, but notBefore < notAfter is: else Err }
 pub struct IssuedCertificate { der: Vec<u8>, prepared: PreparedCertificate, sig_entry: usize }
-pub fn assemble(log: &CryptoLog, p: PreparedCertificate, sig: &Sig87, sig_entry: usize, issuer: &IssuerInfo)
-    -> Result<IssuedCertificate, IssueError>
-  requires { log[sig_entry] ≡ Entry(Sign, CertIssue, issuer.public, p.tbs, sig.now, true) × p.issuer ≡ issuer.id }
-  ensures  { result ≡ Ok c → c.der ≡ specs.x509.encode_cert p.tbs alg87 sig.now }
+pub fn assemble(log: &CryptoLog, p: PreparedCertificate, sig: &Sig87, sig_entry: usize, issuer_public: &Public87, issuer: u64)
+    -> IssuedCertificate
+  requires { log[sig_entry] ≡ Entry(Sign, CertIssue, issuer_public, p.tbs, sig.now, true) × p.issuer ≡ issuer }
+  ensures  { result.der ≡ specs.x509.encode_cert p.tbs alg87 sig.now }
+pub fn issue_by_root(log: &mut CryptoLog, k: &RootKey, p: PreparedCertificate, issuer: u64, rnd: Rnd32)
+    -> Result<IssuedCertificate, IssueRefusal>
+pub fn issue_by_intermediate(log: &mut CryptoLog, k: &IntermediateKey, p: PreparedCertificate, issuer: u64, rnd: Rnd32)
+    -> Result<IssuedCertificate, IssueRefusal>
+pub enum IssueRefusal { Binding, Signing(SignError) }
 ```
+
+**Preparation and issuer binding (CR-1, B-CR1, B-CR5, B-CR6).**
+
+- `prepare_root` and `prepare_intermediate` are fallible: `Err(Validity)` exactly when `now < 60`,
+  the window reaches 2050 (UTCTime, D-X3) or is empty, and `Err(WrongIssuer)` exactly when the
+  serial token is another issuer's.
+- `IssuerInfo` carries the issuer's public key and role, with `key_id ≡ ski public`. Each
+  preparation records its role and its issuer's key.
+- `assemble` cannot fail: its precondition is the whole condition.
+- `issue_by_*` make one `sign_tbs_*` call and the assembly, with the exact log suffix. They refuse
+  with `Binding`, before signing and with the log unchanged, unless the signing key is the
+  preparation's issuer key and the preparation's role is one that key signs. `Signing(e)` is the
+  wrapper's refusal, with its entry (none for `LogFull`) in the log. F's signer uses them, so the
+  binding is proved rather than left to `validate_server` (which does not compare the
+  intermediate's AKI with the anchor).
 
 `SerialAlloc` is a linear token from the issuer's serial counter, and it is consumed. There is
 one counter per issuer, shared by bootstrap and ACME issuance (H2).
@@ -341,8 +372,11 @@ entropy.
 - **Server.**
   - `Request(id, r)` is emitted only if `specs.http1.parse_request buf ≡ Complete(r, consumed)`.
   - Invalid or unsupported input moves the engine to `Failed` *after* queueing the twin's
-    bounded error response, `specs.http1.error_response e`: 400, 413, 414, 431 or 501. No
-    request is dispatched.
+    bounded error response, `specs.http1.error_response e head date`: 400, 413, 414, 431 or 501
+    (CR-1, E-CR1). It carries `Date`, the IMF-fixdate F passes to `Server::open(auth, date)`, which
+    refuses another shape. When the received bytes begin with `HEAD SP`, only the head is written,
+    with the GET form's `Content-Length`. A response that cannot be encoded is replaced by the
+    same form's 500. No request is dispatched.
   - The serializer satisfies `specs.http1.parse_response m (serialize_response resp) ≡ Complete(resp, |bytes|)`.
 - **Client.**
   - `serialize_request(req)` satisfies `specs.http1.parse_request (serialize_request req) ≡ Complete(req, |bytes|)`.
@@ -486,10 +520,16 @@ earlier three-counter accounting.
 | Counter | Incremented when |
 |---|---|
 | `sign_effects_emitted` | the transition emits `Sign(token)` |
-| `sign_actions` | `SignExecuted(op)` is accepted (the signer called `sign_tbs_intermediate`) |
+| `sign_actions` | the signer records `Invoked(op)` in its own history, no later than its call to `sign_tbs_intermediate` (CR-1, A-CR1) |
 | `sign_successes` | an `ok` production record exists in the signer's log for the operation. It is counted from that record, independently of whether any completion is delivered. |
 | `signatures` | a matching signature is accepted, by `SignCompleted(Signed)` or `Reconcile(FoundSignature)`, at most once per operation |
 | `commits` | DER is inserted in the immutable certificate store |
+
+Accepted `SignExecuted(op)` inputs are counted separately as `executed_acks`, which is not one of
+the five counters: `executed_acks ≤ sign_actions` always, with equality at every dispatch boundary
+under F's signer protocol (CR-1, A-CR1). Read as "`SignExecuted` accepted", H1's
+`sign_successes ≤ sign_actions` would fail between the signer's call and the delivery of
+`SignExecuted`.
 
 **History invariants.** These are proved over every finite input sequence. A's twin is the
 specification.

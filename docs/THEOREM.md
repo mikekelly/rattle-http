@@ -191,6 +191,7 @@ the commit, the download, the origin configuration, and the health client's vali
 | H-WRAP-VERIFY | In each `verify_*` wrapper of `rattle_http_shared`, the recorded `ok` is `is_ok()` of the one call `rattle_mldsa::ml_dsa_{65,87}::verify(entry.public, entry.message, [], entry.signature)` |
 | H-WRAP-SIGN | In each `sign_*` wrapper, the recorded signature is the bytes written by the one call `sign_from_seed(seed, entry.message, [], rnd)`, with the key's own seed, and `ok` is that call's `is_ok()` |
 | H-WRAP-KEYGEN | Each role key's `public` is what `generate_key_pair(seed)` wrote for that key's own seed |
+| H-TAKEONCE | `LogIds::take` and `IssuerIds::take` each succeed at most once per process (a run-time `TakeOnce` guard), so log ids and issuer ids never repeat within a process (CR-1, F-CR1) |
 
 **Functional hypotheses.** Each says that an implementation equals its standard, for calls that
 return. They are tested only, per the published READMEs.

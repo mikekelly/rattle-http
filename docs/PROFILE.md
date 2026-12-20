@@ -1,6 +1,6 @@
 # Phase-1 profile
 
-Frozen by Wave 0, 20 December 2026, **revision 4** (W0-D2-1: TLS deviations D-T1–D-T9 and deviation identifiers; per-operation `CryptoLog` limit). Revision 2 followed Astra's Wave 0 review (REVIEWS.md W0-R1) and changed CCS and SNI, the DNS rules, the size table, the deviations, the HTTP dispositions and PEM. Revision 3 followed its re-review (W0-R2) and covers reserved names, the bootstrap pin, serial length, the request-target limit and challenge responses. This is the one profile that every phase-1 run uses: the
+Frozen by Wave 0, 20 December 2026, **revision 5** (CR-1 in WORKSTREAMS.md: deviations D-X3–D-X5, D-H4 and D-H5, D-H3 extended, the serial-length wording). Revision 4 applied W0-D2-1 (TLS deviations D-T1–D-T9 and deviation identifiers; per-operation `CryptoLog` limit). Revision 2 followed Astra's Wave 0 review (REVIEWS.md W0-R1) and changed CCS and SNI, the DNS rules, the size table, the deviations, the HTTP dispositions and PEM. Revision 3 followed its re-review (W0-R2) and covers reserved names, the bootstrap pin, serial length, the request-target limit and challenge responses. This is the one profile that every phase-1 run uses: the
 TLS, ACME, JOSE, PKI and HTTP choices, and the size limits. A change goes through
 [CONVENTIONS.md, "Changing a frozen document"](CONVENTIONS.md#changing-a-frozen-document).
 
@@ -176,7 +176,7 @@ byte-identical.
 | SKI / AKI | SKI | SKI, AKI(keyid) | AKI(keyid) |
 
 - `<run-id>` is 16 lower-case hex characters.
-- Serial numbers come from a counter for each issuer, starting at 1, as a minimal positive DER INTEGER of at most 8 content octets (values below 2^63 never need a leading zero octet).
+- Serial numbers come from a counter for each issuer, starting at 1, as a minimal positive DER INTEGER of at most 8 content octets, counting any leading `00` (128 is `02 02 00 80`; every value up to 2^63 − 1 fits in 8).
 - The issuer refuses to allocate past 2^63 − 1. Serials are unique within one issuer lifetime. No cross-restart claim is made.
 - Leaf extensions come **only** from the approved profile. Nothing in a CSR is copied except its public key and its requested names, and those only after they match the order.
 
@@ -233,6 +233,7 @@ byte-identical.
   - Repeated or comma-listed `Content-Length`, `Content-Length` with `Transfer-Encoding`, whitespace before a field colon, obs-fold, or an invalid field: `400`.
   - Request-target over 2,048 bytes: `414`. Head over the limit: `431`. Body over the limit: `413`.
   - A valid but unsupported method, `Transfer-Encoding`, `Expect` or `Upgrade`, or absolute-form: `501`.
+  - The 400/501 split is exact except where D-H5 says otherwise. Neither status ever accepts or dispatches.
   - Every error response has `Connection: close` and a bounded fixed body.
 - **Origin responses.**
   - Origins have a clock, so every response carries `Date` (RFC 9110 §6.6.1).
@@ -296,7 +297,7 @@ The figures below come from the encodings, together with a chain that OpenSSL 3.
 on 20 Dec 2026 under nice and taskset. That chain was a mixed ML-DSA-87/65 chain with this
 profile's extensions, `CN=rattle-cat test intermediate` plus 16 hex characters, and SAN
 `example.test`. It is a **conservative example, not the frozen profile**: OpenSSL used 20-octet
-serials where the profile allows at most 9 octets, and SKIs follow OpenSSL's defaults.
+serials where the profile allows at most 8 octets, and SKIs follow OpenSSL's defaults.
 
 | Object | Computed lower bound (key + signature + fixed DER) | Measured |
 |---|---|---|
@@ -349,10 +350,15 @@ Each one is declared in the evidence's `run.profile.deviations` record and in th
 3. **X.509.**
    - **D-X1 Name comparison.** Names are compared byte for byte, not under RFC 5280 §7.1's rules.
    - **D-X2 Path validation.** Only the exact two-certificate profile, with no revocation checking (a private, ephemeral PKI) and no extension outside the profile's exact sets.
+   - **D-X3 Validity encoding.** Validity times only as UTCTime, from 1970-01-01 to 2049-12-31 (POSIX seconds). GeneralizedTime, which RFC 5280 §4.1.2.5 requires from 2050, and UTCTime years 1950–1969 are refused.
+   - **D-X4 Subject attribute values.** CN values only as UTF8String of printable ASCII, at most 64 octets; RFC 5280's DirectoryString also allows PrintableString and other characters.
+   - **D-X5 Extension encodings.** Key identifiers (SKI, AKI keyIdentifier) of exactly 20 octets, a basicConstraints pathLenConstraint below 128, and a keyUsage of one octet. Certificates that B or a conforming OpenSSL configuration generates are unaffected by D-X3–D-X5.
 4. **HTTP.**
    - **D-H1 Request forms.** Origin-form only. Absolute-form, which RFC 9112 §3.2.2 requires servers to accept, gets `501`.
    - **D-H2 Framing.** No chunked coding (mandatory for HTTP/1.1 recipients) and no persistence, `Expect`, trailers or pipelining. One request per connection.
-   - **D-H3 Client.** It refuses 1xx responses and close-delimited bodies.
+   - **D-H3 Client.** It refuses 1xx responses and close-delimited bodies, obs-fold in responses (RFC 9112 §5.2 asks a user agent to replace it with SP), and any status line other than `HTTP/1.1` (RFC 9112 §2.3 asks a recipient to process a higher 1.x minor version as 1.1).
+   - **D-H4 Server strictness.** Empty lines before a request line are not skipped (RFC 9112 §2.2 SHOULD); any version other than `HTTP/1.1` gets `501` rather than §15.6.6's `505`, which is outside I3's status set.
+   - **D-H5 400 versus 501.** Exact for origin-form, asterisk-form (OPTIONS only), the Transfer-Encoding coding order (`chunked` last and once → `501`, else `400`) and the token lists. Coarser than RFC 3986/9110 for the inner grammar of absolute- and authority-form targets (some invalid ones get `501`, not `400`) and for parameterised transfer codings and expectations (`400`, not `501`). Nothing is accepted or dispatched either way.
 5. **PEM (D-P1).** Our client accepts only the strict LF form above.
 
 ## Deferred to phase 2

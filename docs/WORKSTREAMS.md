@@ -10,7 +10,38 @@ CONVENTIONS.
 
 Newest first. Each entry names the document, the section, and the workstreams that must act.
 
-**Proposed changes from E (HTTP/1.1 lead), awaiting the orchestrator** (rattle-http1
+**CR-1 (20 Dec, about 17:45 UTC): the orchestrator's rulings on E-CR1–3, B-CR1–8, F-CR1–4 and
+A-CR1.** All approved as built, with the wording below. Applied in INTERFACES.md (CR-1 marks),
+PROFILE.md revision 5 and THEOREM.md's ledger. No running workstream has to change code.
+
+- **Recorded as built.** E-CR1 (`error_response e head date`, I3); B-CR1 (fallible `prepare_root`
+  and `prepare_intermediate`); B-CR4 (`CsrError::LogFull` → `serverInternal`); B-CR5 (`assemble`
+  spelling, `issue_by_*`); B-CR6 (issuer binding; `IssueRefusal { Binding, Signing(SignError) }`);
+  B-CR8 (`Malformed` is the envelope, everything inside it `UnsupportedProfile`); F-CR3 (entropy
+  failure is `None`, log unchanged); A-CR1 (`sign_actions` counts the signer's `Invoked(op)`;
+  accepted `SignExecuted` inputs are `executed_acks`, equal at dispatch boundaries).
+- **F-CR1.** Id uniqueness rests on the one-per-process run-time guard, a new reviewed bridge
+  H-TAKEONCE (it also covers B's `IssuerIds::take`). The owned ghost resource route is not
+  required in phase 1. The final review checks the guard.
+- **F-CR2.** No log change: role separation rests on the key types and the staged key-set
+  checks, never on KeyGen entries. Changing the shared crate after the I1 gate would cost B and
+  D2 rework for no gain in what is proved.
+- **F-CR4.** Fixed in `tools/slice-lock`: the command now runs as a child with fd 9 closed, so a
+  Bazel server never inherits the lock; slice-lock exits with the command's status. The file was
+  replaced atomically, so running copies were unaffected. Existing `9>&-` workarounds stay
+  harmless.
+- **Deviations (PROFILE revision 5).** B-CR2 and B-CR7 become D-X3 (UTCTime, 1970–2049), D-X4 (CN
+  values) and D-X5 (key identifier, pathLen and keyUsage encodings). E-CR2 extends D-H3 (client:
+  obs-fold, other 1.x status lines) and adds D-H4 (server: empty leading lines, 501 for other
+  versions). E-CR3 becomes D-H5: the 400/501 split is claimed exact only where it is, and
+  coarser elsewhere, as a declared deviation. That answers Astra's E-R1 B1 request for owner
+  agreement. There are now 25 deviation identifiers; I5 schema v2's `maxItems` of 32 still fits.
+  These additions all *narrow* what is accepted or change a status code; none accepts input the
+  standards refuse. They are reported to Mike with the phase-1 results, since his acceptance (20
+  Dec) covered the earlier set.
+- **B-CR3.** Editorial; serial wording corrected (at most 8 content octets, counting any `00`).
+
+**Proposed changes from E (HTTP/1.1 lead); ruled in CR-1** (rattle-http1
 `docs/PLAN.md` revision 2, §11, after Astra's plan review E-R1). E implements each as proposed;
 each is reversible.
 
@@ -41,7 +72,7 @@ each is reversible.
   predicates: requests carry `Connection: close`; responses carry one Date, `Connection: close`,
   Allow on 405, and for HEAD F passes the GET representation (the engine writes the head only).
 
-**Proposed changes from B (PKI lead), awaiting the orchestrator** (rattle-pki `docs/PLAN.md`
+**Proposed changes from B (PKI lead); ruled in CR-1** (rattle-pki `docs/PLAN.md`
 revision 2, §13). None blocks a running workstream.
 
 - **B-CR1 (INTERFACES.md I2, `prepare_root` and `prepare_intermediate`; affects F).** Return
@@ -119,7 +150,7 @@ revision 2, §13). None blocks a running workstream.
 - **Not yet done.** The independent (Astra) conformance review of the shared crate and of the
   H-WRAP-* lines; `docs/SPEC-REVIEW.md` for the DNS twin.
 
-**Proposed changes from F (A/F lead), awaiting the orchestrator.** None blocks the gate.
+**Proposed changes from F (A/F lead); ruled in CR-1.** None blocks the gate.
 
 - **F-CR1 (INTERFACES.md I1, "Per-operation logs"; affects B, C, D2, F).** Id uniqueness is a
   run-time fact, not a theorem: with two `LogIds`, a log carrying an operation's recorded id
