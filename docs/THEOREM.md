@@ -1,9 +1,15 @@
 # The stage-5 composition theorem
 
-**Frozen by Wave 0, 20 December 2026, revision 3.** Revision 3 followed Astra's re-review
-(W0-R2). It pins the bootstrap leaf for CA connections, reserves `cat.test`, separates
-`Downloaded`, `Installed` and `Recovered`, and corrects the premises of the denial theorem and
-of progress. Revision 2 followed Astra's Wave 0 review (W0-R1), with these main changes:
+**Frozen by Wave 0, 20 December 2026, revision 3; change rulings CR-1, CR-3 and CR-9 applied.**
+CR-9 (WORKSTREAMS.md) followed Astra's final reviews (REVIEWS.md, `astra-final-2026-12-20`).
+It gives each implication a status at the final pins, with I-5 and I-6 tested only. It names
+the open implementation refinements R-TLS-HIST and R-APP, on which I-8, I-D, I-L, T5, T5-deny
+and T5-lost are conditional. It states T5-lost's prefix safety, names both of P's uses of `K`
+in I-9, adds H-TAKEONCE to T5's assumptions and corrects H-WRAP-SIGN's capacity clause.
+Revision 3 followed Astra's re-review (W0-R2). It pins the bootstrap leaf for CA connections,
+reserves `cat.test`, separates `Downloaded`, `Installed` and `Recovered`, and corrects the
+premises of the denial theorem and of progress. Revision 2 followed Astra's Wave 0 review
+(W0-R1), with these main changes:
 
 - Safety is separated from conditional progress.
 - The credential is tied to the authenticated download by exact DER equality.
@@ -48,7 +54,8 @@ Every statement is about runs in which the named processes reach the named event
 that a run makes progress. Progress is stated separately and conditionally.
 
 **T5 (success, safety).** Assume Rattle's trusted base, A-ENT, A-CLK, A-RES, A-KEY, A-BOOT and
-A-RUN, the bridges H-WRAP-*, and the hypotheses H-MLDSA-* and H-MLKEM. Assume also the
+A-RUN, the bridges H-WRAP-* and H-TAKEONCE, and the hypotheses H-MLDSA-* and H-MLKEM. Assume the
+open implementation refinements R-TLS-HIST and R-APP (assumption ledger, CR-9). Assume also the
 computational assumptions, read as usual: except with negligible probability, over the run's
 fresh entropy. Then, if P's health client reports `Accepted(b)`, all of the following hold.
 
@@ -69,7 +76,9 @@ fresh entropy. Then, if P's health client reports `Accepted(b)`, all of the foll
      the received bytes, at `O_P`'s finalize URL, with a nonce invalidated on receipt.
    - That finalize carried a CSR whose exact DER produced the `VerifiedCsr`, with names
      `{example.test}` and key `K`, under an `Approve` decision for that operation.
-   - Under EUF-CMA for ML-DSA-65 and A-KEY, that finalize was signed by P.
+   - Under EUF-CMA for ML-DSA-65 and A-KEY, that finalize was signed by P, **provided** `O_P`'s
+     account key is the account key that P generated. That association of the order's account
+     with P's key is a premise of this clause. No implication below establishes it yet (CR-9).
 4. **Possession.** Under H-MLDSA-VERIFY, EUF-CMA for ML-DSA-65 and A-KEY, the origin's
    CertificateVerify was produced by P, which holds `K`'s seed.
 
@@ -96,10 +105,15 @@ fresh entropy. Then, if P's health client reports `Accepted(b)`, all of the foll
 **T5-lost (safety).** Assume the same, and a run in which the finalize reply for `O_P` is lost
 after commit (`response_delivery`). Then:
 
-- P sends no further finalize for `O_P`. After the loss, its ACME requests are exactly the
-  recovery sequence.
+- **No second finalize.** P sends no further finalize for `O_P`.
+- **Prefix safety.** After the loss, P's ACME requests in every run, interrupted or not, are a
+  prefix of the recovery sequence: HEAD newNonce, then POST-as-GET of `O_P`, repeated, then one
+  POST-as-GET of a certificate, and nothing after it. A run can stop inside the sequence: another
+  lost reply during recovery stops the client (CR-9).
+- **Exact recovery, only on `Recovered`.** If P reaches `Recovered(D)`, its requests after the
+  loss are exactly the recovery sequence, and D is byte-identical to C's committed DER for
+  `O_P`. A run that does not reach `Recovered` has prefix safety only.
 - C's counters for `O_P` stay at 1.
-- If P reaches `Recovered(D)`, then D is byte-identical to C's committed DER for `O_P`.
 
 **Progress (conditional, tested).** Assume additionally the following:
 
@@ -113,13 +127,27 @@ after commit (`response_delivery`). Then:
 Then the success run reaches `Accepted`, and the lost-reply run reaches `Recovered`. This is
 **tested** on every acceptance run (⇒t). It is not proved.
 
+**Status at the final pins (CR-9).** T5, T5-deny and T5-lost are **reviewed, conditional on
+R-TLS-HIST and R-APP**. Two things are kept apart.
+
+- **The reviewed argument.** Given the implications as stated below, the conclusions follow by
+  the paper steps I-R, I-8, I-9, I-D and I-L. Astra reviewed that argument in W0-R1 and W0-R2,
+  and re-checked it at the final pins (`astra-final-2026-12-20`, composition findings 2, 9 and
+  10). CR-9 makes the corrections asked for. The corrected text has not been re-reviewed.
+- **Its implementation premises.** I-1, I-2, I-4, I-5, I-6 and I-7 are **tested only** at the
+  final pins, and R-TLS-HIST and R-APP are open. The conclusions hold of the built programme
+  only as far as those premises do. Published TLS 1.3 security analyses are cited for the
+  protocol, not for this implementation.
+
 ## Boundaries and scenario coverage
 
 The launcher computes `boundaries` in the evidence from the **items** that each driver reports
 crossing. An item is recorded only on the path where the checked function returned success
 (I5's emitter contract). An integration case passes only when every item that it requires was
 reported by the right process, and that process was launched by the launcher from the pinned
-executable.
+executable. At the final pins some items were also credited on refusal paths, against that
+contract (composition finding 3). F replaces them with proved, operation-specific success
+observations in CR-9.
 
 | Id | Boundary | Owner | Items (process:operation) |
 |---|---|---|---|
@@ -148,20 +176,24 @@ executable.
 
 ## The implications
 
-| # | Implication | Kind | Owner | Rests on |
-|---|---|---|---|---|
-| I-1 | `Accepted(b)` ⇒ one fresh client connection κ to `example.test:P2` with `HandshakeComplete(f)`, I3 client conditions (a)–(d) on κ, and `check_enrolled(f.peer, D_P, K)` | ⇒m in P | D2 (TLS client), F (health driver) | D1's record and schedule contracts, I1, H-WRAP-VERIFY |
-| I-2 | On κ: the HTTP client serialized exactly `GET /health` for `example.test:P2`. The bytes that reached its engine are exactly κ's in-order `AppData`. Its `Response(id, 200, b)` is associated with that request by the twin's `parse_response GET`. | ⇒m in P | E (engine, serializer round trip, response equation), D2 (AppData exactness), F (adapter both ways) | — |
-| I-3 | `validate_server` returning `Ok p` ⇒ `specs.path.Valid` and the two `ok` CertIssue log entries over the exact TBS spans | ⇒m in P | B | H-WRAP-VERIFY |
-| I-4 | **`Downloaded(D_P, K, O_P)`.** D_P is the leaf of the chain in the 200 body of P's POST-as-GET to `O_P`'s certificate URL, on a connection κ′ to `cat.test:P1`. κ′ satisfies I-1 and I-2's analogues, and its `ValidatedPeer` equals the pinned bootstrap leaf. **Origin.** `Installed(D_P)` configures the origin with exactly that chain. **The CSR.** P built it from `K` and finalized `O_P` once. **After a loss,** P's requests are exactly the recovery sequence. | ⇒m in P | F (enrollment driver), E, D2 | A-BOOT |
-| I-5 | C's certificate resource answers 200 for order O only to O's owner, and only with C's committed DER chain for O | ⇒m in C | A (H6, H9), F (dispatcher: the store is the only source of certificate bytes) | — |
-| I-6 | C's committed DER for O is `encode_cert(r.tbs, alg87, s)`, where `r` is O's unique reservation, `r.tbs = prepare_leaf(r.csr, intermediate, r.serial, …)`, `r.csr.der` is the CSR in the authenticated finalize for O, `r.csr.names = O.names`, and `r.csr.public ∉ known_keys`. The five counters for O are 1. | ⇒m in C | A (H1, H2, H5, H7, H11), B (`prepare_leaf`, `assemble`, encoding lemmas), F (signer protocol) | H-WRAP-SIGN for the log entry of `s` |
-| I-7 | The finalize for O was an `AuthenticatedRequest`: `verify_jws` returned `Ok` with an `ok` Jws log entry under O's account key, over the received signing input, at O's advertised finalize URL, and its nonce was invalidated on receipt | ⇒m in C | C (`verify_jws`, `decode`), F (`authenticate`, `NonceStore`) | H-WRAP-VERIFY |
-| I-R | **Root signing.** C's `RootKey` signs exactly two TBSs: the root's self-certificate and the intermediate (⇒m: the signer confines `RootKey`; the root serial domain). Under EUF-CMA, any TBS that verifies under `root_R`'s key is one of those two **messages**. pathLen 1 against 0, and `specs.path.Valid`, exclude the self-certificate's TBS. So a validated intermediate's **TBS, and with it its public key**, is C's intermediate's. The conclusion is about the TBS and key, not the certificate's exact DER. | ⇒m in C (confinement), ⇒p (the rest) | F, B | H-MLDSA-VERIFY, EUF-CMA of ML-DSA-87, A-KEY |
-| I-8 | **Authentic download.** κ′'s CertificateVerify verified under the **pinned** bootstrap leaf key (I-4). Only C holds that key's seed (A-KEY), and H12 means no other `cat.test` credential is ever issued. Under EUF-CMA, the CertificateVerify input, which binds κ′'s transcript, was signed by C. TLS 1.3 under this profile then protects κ′'s application data. So the bytes P received on κ′ are bytes that C sent on that connection. With I-4 and I-5, `D_P` is C's committed DER for `O_P`. | ⇒p | programme (final review) | EUF-CMA of ML-DSA-65, TLS 1.3 handshake security, AEAD security, A-KEY |
-| I-9 | **Possession.** An `ok` CertificateVerify entry under `K` on κ means that **the signed CertificateVerify input**, which binds κ's transcript, was signed by a holder of `K`'s seed. Only P holds it, and P signs only CertificateVerify inputs of its own origin connections. | ⇒p | programme | H-MLDSA-VERIFY, EUF-CMA of ML-DSA-65, A-KEY |
-| I-D | **Deny.** Under `DenyAll`, H8 gives 0 for every order, so no committed ACME DER exists. Through I-5, no 200 comes from any certificate resource. P reaches `Installed` only through `Downloaded` (⇒m in P), and with I-8 it cannot obtain a download. A `PolicyResult` is accepted only as the configured policy's output on the stored `PolicyRequest` (⇒m in C, F). | ⇒m in C and in P, ⇒p via I-8 | A, F | — |
-| I-L | **Lost reply.** C (H5, H6): the order stays `valid` with the same DER. P: after the loss, exactly the recovery sequence, and never a finalize. `Recovered(D)` requires `Downloaded`. With I-8, D is the committed DER. | ⇒m in C and in P, ⇒p via I-8 | A, F | — |
+The **Kind** column is the kind each implication was designed to have. The **Status** column is
+what is established at the final pins (CR-9), in CONVENTIONS.md's terms. A ⇒p row's "Rests on"
+lists the hypotheses it inherits, or the implication they come from.
+
+| # | Implication | Kind | Status (CR-9) | Owner | Rests on |
+|---|---|---|---|---|---|
+| I-1 | `Accepted(b)` ⇒ one fresh client connection κ to `example.test:P2` with `HandshakeComplete(f)`, I3 client conditions (a)–(d) on κ, and `check_enrolled(f.peer, D_P, K)` | ⇒m in P | **Tested only.** Proved parts: D2's client history over abstract runs whose step relation is `Client::step`'s contract, and F's `ClientTls` fold and adapter equations. The concrete connection's history is R-TLS-HIST. | D2 (TLS client), F (health driver) | D1's record and schedule contracts, I1, H-WRAP-VERIFY, A-BOOT; R-TLS-HIST |
+| I-2 | On κ: the HTTP client serialized exactly `GET /health` for `example.test:P2`. The bytes that reached its engine are exactly κ's in-order `AppData`. Its `Response(id, 200, b)` is associated with that request by the twin's `parse_response GET`. | ⇒m in P | **Tested only.** Proved parts: E's engine, round-trip and response equations, and F's `feed` relations. The association with κ's authenticated bytes is R-APP. | E (engine, serializer round trip, response equation), D2 (AppData exactness), F (adapter both ways) | R-APP |
+| I-3 | `validate_server` returning `Ok p` ⇒ `specs.path.Valid` and the two `ok` CertIssue log entries over the exact TBS spans | ⇒m in P | **Proved, given H-WRAP-VERIFY** | B | H-WRAP-VERIFY |
+| I-4 | **`Downloaded(D_P, K, O_P)`.** D_P is the leaf of the chain in the 200 body of P's POST-as-GET to `O_P`'s certificate URL, on a connection κ′ to `cat.test:P1`. κ′ satisfies I-1 and I-2's analogues, and its `ValidatedPeer` equals the pinned bootstrap leaf. **Origin.** `Installed(D_P)` configures the origin with exactly that chain. **The CSR.** P built it from `K` and finalized `O_P` once. **After a loss,** P's requests are a prefix of the recovery sequence, and exactly that sequence if P reaches `Recovered` (CR-9). | ⇒m in P | **Tested only.** Proved parts: F's client states (`Downloaded`, `Installed`, the pin, one finalize, the recovery prefix). Request–response association over sockets is the driver's, tested (R-APP); κ′ is as I-1 (R-TLS-HIST). | F (enrollment driver), E, D2 | A-BOOT; I-1 and I-2 for κ′; R-TLS-HIST, R-APP |
+| I-5 | C's certificate resource answers 200 for order O only to O's owner, and only with C's committed DER chain for O | ⇒m in C | **Tested only**, pending (a): a dispatcher postcondition connecting a successful certificate response to the authenticated owner, the requested certificate and the exact chain. **Proved separately:** A's H6 and H9 over abstract requests; F's DER-store invariant and lookup relation (the store is the only source of certificate bytes). | A (H6, H9), F (dispatcher) | — (response rendering is tested) |
+| I-6 | C's committed DER for O is `encode_cert(r.tbs, alg87, s)`, where `r` is O's unique reservation, `r.tbs = prepare_leaf(r.csr, intermediate, r.serial, …)`, `r.csr.der` is the CSR in the authenticated finalize for O, `r.csr.names = O.names`, and `r.csr.public ∉ known_keys`. The five counters for O are 1. | ⇒m in C | **Tested only**, pending (b): a dispatcher history refinement connecting the authenticated finalize, the stored CSR, the signer's execution and the commit. **Proved separately:** A's H1, H2, H5, H7 and H11 over abstract inputs; B's encoding (`issue_by_intermediate`'s `issued` clause gives the DER as `encode_cert p.tbs 87 t` for the `t` of its one `ok` Sign entry) and encoding lemmas; F's signer relation, given H-WRAP-SIGN. | A (H1, H2, H5, H7, H11), B (`prepare_leaf`, `assemble`, encoding lemmas), F (signer protocol) | H-WRAP-SIGN for the log entry of `s` |
+| I-7 | The finalize for O was an `AuthenticatedRequest`: `verify_jws` returned `Ok` with an `ok` Jws log entry under O's account key, over the received signing input, at O's advertised finalize URL, and its nonce was invalidated on receipt | ⇒m in C | **Tested only.** Proved parts: `authenticate`, the `NonceStore`, and F's adapter over C's success and log clauses. F's `Jose` trait has no exact refusal classification, and route and account-table construction are outside the proved relation (composition finding 7). | C (`verify_jws`, `decode`), F (`authenticate`, `NonceStore`) | H-WRAP-VERIFY |
+| I-R | **Root signing.** C's `RootKey` signs exactly two TBSs: the root's self-certificate and the intermediate (⇒m: the signer confines `RootKey`; the root serial domain). Under EUF-CMA, any TBS that verifies under `root_R`'s key is one of those two **messages**. pathLen 1 against 0, and `specs.path.Valid`, exclude the self-certificate's TBS. So a validated intermediate's **TBS, and with it its public key**, is C's intermediate's. The conclusion is about the TBS and key, not the certificate's exact DER. | ⇒m in C (confinement), ⇒p (the rest) | **Reviewed** (the paper step; the confinement is by encapsulation, reviewed) | F, B | H-WRAP-SIGN (the root's two signing calls), I-3 (H-WRAP-VERIFY), H-MLDSA-VERIFY, EUF-CMA of ML-DSA-87, A-KEY |
+| I-8 | **Authentic download.** κ′'s CertificateVerify verified under the **pinned** bootstrap leaf key (I-4). Only C holds that key's seed (A-KEY), and H12 means no other `cat.test` credential is ever issued. Under EUF-CMA, the CertificateVerify input, which binds κ′'s transcript, was signed by C. TLS 1.3 under this profile then protects κ′'s application data. So the bytes P received on κ′ are bytes that C sent on that connection. With I-4 and I-5, `D_P` is C's committed DER for `O_P`. That κ′'s held transcript and application keys are the connection's own is R-TLS-HIST. That the bytes P's HTTP client parsed are κ′'s authenticated application data is R-APP. | ⇒p | **Reviewed, conditional on R-TLS-HIST and R-APP** | programme (final review) | I-4 (A-BOOT) and I-1 for κ′ (H-WRAP-VERIFY: the `ok` TlsServerCv entry), I-5; H-MLDSA-VERIFY, EUF-CMA of ML-DSA-65, the published TLS 1.3 handshake analyses (for the protocol only), AEAD security, A-KEY, H12 (A); R-TLS-HIST, R-APP |
+| I-9 | **Possession.** P signs two kinds of message with `K`, each through I1 under its own purpose: its CSR's CertificationRequestInfo (`CsrSelf`, in `build_csr`) and the server CertificateVerify inputs of its own origin connections (`TlsServerCv`, `sign_tls_cv`). The formats are distinguishable: a CertificationRequestInfo is DER and begins with the SEQUENCE tag 0x30, and a CertificateVerify input begins with 64 octets 0x20 (`specs.msg`). An `ok` `TlsServerCv` entry under `K` on κ (I-1) means that its signature verifies under `K` for **the CertificateVerify input**, which binds κ's transcript. Under EUF-CMA, a holder of `K`'s seed signed that input. Only P holds it, and the input is not a CertificationRequestInfo, so P signed it as the CertificateVerify input of one of its origin connections. | ⇒p | **Reviewed.** Which connection's transcript the input binds is R-TLS-HIST (through I-1). | programme | I-1 (H-WRAP-VERIFY), H-WRAP-SIGN (P's signing calls sign exactly the logged messages), H-MLDSA-VERIFY, EUF-CMA of ML-DSA-65, A-KEY; key typing (a `TlsLeafKey` reaches only `sign_csr` and `sign_tls_cv`) |
+| I-D | **Deny.** Under `DenyAll`, H8 gives 0 for every order, so no committed ACME DER exists. Through I-5, no 200 comes from any certificate resource. P reaches `Installed` only through `Downloaded` (⇒m in P), and with I-8 it cannot obtain a download. A `PolicyResult` is accepted only as the configured policy's output on the stored `PolicyRequest` (⇒m in C, F). | ⇒m in C and in P, ⇒p via I-8 | **Reviewed, conditional on R-TLS-HIST and R-APP** (through I-8). Its I-5 step is tested only. | A, F | H8 (A); the dispatcher's configured-policy clause and H8 (F); I-5; P's `Installed` guard (F); I-8 and its premises |
+| I-L | **Lost reply.** C (H5, H6): the order stays `valid` with the same DER. P: after the loss, a prefix of the recovery sequence and never a finalize; exactly the recovery sequence if it reaches `Recovered(D)`. `Recovered(D)` requires `Downloaded`. With I-8, D is the committed DER. | ⇒m in C and in P, ⇒p via I-8 | **Reviewed, conditional on R-TLS-HIST and R-APP** (through I-8). P's side is the client's proved trace theorem (`t5-lost`, a prefix; `fin-once`). The trace theorem constrains the last request's kind and empty payload only; its URL comes from the client's separate `certificate` clause (composition finding 9). | A, F | H5, H6 (A); the client's `t5-lost`, `fin-once` and `certificate` clauses (F); I-4, I-5; I-8 and its premises |
 
 **How the implications give each conclusion of T5.**
 
@@ -169,8 +201,10 @@ executable.
 |---|---|
 | (1) Authenticated transport | I-1, I-2, I-3 |
 | (2) Exact credential | I-1 (`check_enrolled` with `D_P` and `K`), I-4, I-8, I-5, I-6 |
-| (3) One issuance | I-6, I-7, plus EUF-CMA and A-KEY for "signed by P" |
-| (4) Possession | I-9 |
+| (3) One issuance | I-6, I-7, plus EUF-CMA and A-KEY for "signed by P", given the association of `O_P`'s account with P's key (CR-9) |
+| (4) Possession | I-9, with I-1 |
+| T5-deny | I-D |
+| T5-lost | I-L |
 
 The evidence's fingerprint observations repeat the check of (2) on every run, at four points:
 the commit, the download, the origin configuration, and the health client's validation.
@@ -179,17 +213,28 @@ the commit, the download, the origin configuration, and the health client's vali
 
 - **The wrapper bridges.** Inside each I1 wrapper, H-WRAP-* (reviewed) connect a log entry to
   the primitive call. H-MLDSA-* then connect that call to FIPS 204.
-- **The paper steps.** Every step marked ⇒p is a reviewed paper argument.
+- **The paper steps.** Every step marked ⇒p is a reviewed paper argument. Its "Rests on" lists
+  the hypotheses it inherits, or the implication they come from.
+- **The open implementation refinements.** R-TLS-HIST and R-APP (the ledger) connect the
+  concrete connections to the premises of I-1, I-2, I-4 and I-8. Until they are proved, every
+  conclusion through those implications is conditional on them (CR-9).
 - **Outside every verdict.** Transport delivery and process launch are outside every verdict.
 
 ## Assumption ledger
 
 **Bridges.** These are reviewed and tested, and named in every claims table that relies on them.
 
+- **H-WRAP-\*.** Reviewed in F-R1 (REVIEWS.md) at rattle-http `edd4e79`, whose shared code is
+  `406fc52`: all 13 primitive calls hold, signing with the qualification that F-CR5 adopted.
+- **The KeyGen refactor.** It moved H-WRAP-KEYGEN's one call into `generate_*_from` (code
+  `e8a4c65`, measured at `fbe939b`). The A/F lead rebuilt and retested it. No review has
+  recorded a verdict on it (shared/README.md).
+- **H-TAKEONCE.** Its guards were checked in the final composition review (finding 10).
+
 | Name | Statement |
 |---|---|
 | H-WRAP-VERIFY | In each `verify_*` wrapper of `rattle_http_shared`, the recorded `ok` is `is_ok()` of the one call `rattle_mldsa::ml_dsa_{65,87}::verify(entry.public, entry.message, [], entry.signature)` |
-| H-WRAP-SIGN | Below capacity, each `sign_*` wrapper of `rattle_http_shared` makes exactly one call `sign_from_seed(seed, entry.message, [], rnd, out)`, with the key's own seed. On every return of that call the recorded `ok` is its `is_ok()`. If it returned `Ok`, the recorded signature and the returned `Sig65`/`Sig87` are exactly the bytes it wrote to `out`. If it returned an error, the entry records the signature `[]` and `ok = false`, and the wrapper returns that error mapped to `SignError`, never `LogFull`. (CR-3, F-CR5; at capacity the wrapper makes no call and returns `LogFull`, which is proved.) |
+| H-WRAP-SIGN | Below capacity, each `sign_*` wrapper of `rattle_http_shared` makes exactly one call `sign_from_seed(seed, entry.message, [], rnd, out)`, with the key's own seed. On every return of that call the recorded `ok` is its `is_ok()`. If it returned `Ok`, the recorded signature and the returned `Sig65`/`Sig87` are exactly the bytes it wrote to `out`. If it returned an error, the entry records the signature `[]` and `ok = false`, and the wrapper returns that error mapped to `SignError`, never `LogFull`. At capacity it makes no call (CR-3, F-CR5). What is **proved** at capacity is only the postcondition: `Err(LogFull)`, exactly then, with the log unchanged. That no signing call is made there is this bridge's reviewed call behaviour, not a theorem (CR-9). |
 | H-WRAP-KEYGEN | Each role key's `public` is what `generate_key_pair(seed)` wrote for that key's own seed (the one call sits in `generate_*_from`) |
 | H-TAKEONCE | `LogIds::take` and `IssuerIds::take` each succeed at most once per process (a run-time `TakeOnce` guard), so log ids and issuer ids never repeat within a process (CR-1, F-CR1) |
 
@@ -206,6 +251,23 @@ return. They are tested only, per the published READMEs.
 | H-AESGCM, H-HKDF | AES-256-GCM and the HKDF-SHA-384 schedule | D1's targets are proved. Each is tested until its claims table says otherwise. |
 | (none) | SHA-384, HMAC-SHA-384, X25519 and SHA-3 | Proved in their repositories |
 
+**Open implementation refinements (CR-9).** These are not hypotheses about the world. Each is a
+theorem about this implementation that is not yet proved, and each conclusion that needs one
+says so. The behaviour they describe is tested on every acceptance run (⇒t).
+
+| Name | What must be proved | What exists at the final pins | Owner |
+|---|---|---|---|
+| R-TLS-HIST | **The concrete TLS connection's history.** For each client connection that the adapter runs from `Client::new` (κ and κ′): one transcript decomposition, ClientHello through client Finished, shared by `ValOk`, `CertEnd`, `CvOk` and `DoneOk`; the application keys as those of that transcript through the server Finished (I3 (4)); a named validation time, the `now` of the step that validated, in place of an existential one; and the link from the wire input that the engine consumed to its state and transcript. | D2's state invariants, and `client-history`, `client-at-most-once` and `client-no-early-appdata` over abstract runs whose step relation is `Client::step`'s contract. `ValOk`, `CertEnd` and `DoneOk` use independent decompositions, and the validation time is existential (rattle-tls `tls/engine/specs/Lib.antt`; its README, "Still open for the client history"). F's `ClientTls` fold does not yet keep the client role, configuration and log identity at its public boundary (composition finding 8). These are D's open items under CR-6. | D, with F for the fold |
+| R-APP | **The association of authenticated application bytes with HTTP on that connection.** The bytes E's engine received are exactly the connection's admitted `AppData` plaintexts, in order; the bytes TLS accepted to send are exactly E's output; and the request and its response are that connection's. | E's partition and response-association theorems and F's `feed` and send relations are proved. F's connection ordering (`conn.rs`) and the drivers' request–response association are tested only. D2's admitted-`AppData` and accepted-send accounting is Open (F-CR9). | F, with D for the exports |
+
+- **Consequences.** I-1, I-2 and I-4 stay **tested only** until both are proved. I-8, I-D, I-L,
+  T5, T5-deny and T5-lost are **reviewed, conditional on R-TLS-HIST and R-APP**.
+- **The dispatcher (F).** Two more refinements are open. (a) For I-5: a postcondition
+  connecting a successful certificate response to the authenticated owner, the requested
+  certificate and the exact chain. (b) For I-6: a history refinement connecting the
+  authenticated finalize, the stored CSR, the signer's execution and the commit. Until they are
+  proved, I-5 and I-6 are **tested only**.
+
 **Computational assumptions.** These are never proved here, and they are read in the usual way:
 except with negligible probability, over fresh randomness.
 
@@ -214,7 +276,7 @@ except with negligible probability, over fresh randomness.
 - AEAD security of AES-256-GCM within RFC 9846 §5.5's limits.
 - HMAC and HKDF over SHA-384 as PRFs.
 - Collision resistance of SHA-256 and SHA-384.
-- The published security analyses of the TLS 1.3 handshake, for I-8. Phase 1 mechanizes conformance to the profile, not those analyses.
+- The published security analyses of the TLS 1.3 handshake, for I-8. They are cited for the protocol, not for this implementation: that this implementation meets their premises is R-TLS-HIST and R-APP. Phase 1 mechanizes conformance to the profile, not those analyses.
 
 **Environment.**
 
@@ -255,6 +317,8 @@ except with negligible probability, over fresh randomness.
 - **Uniqueness across restarts.** It holds within one issuer lifetime only.
 - **Timing and secrets.** No constant time, and no erasure of secrets.
 - **Progress.** Progress is tested, not proved.
+- **The implementation refinements.** R-TLS-HIST and R-APP are open, and T5's conclusions are
+  conditional on them (CR-9).
 - **Revocation.** None.
 - **Conformance and interoperability.** No conformance to TLS, ACME, X.509 or HTTP beyond
   PROFILE.md's declared subset, and no interoperability beyond what the launcher's external
