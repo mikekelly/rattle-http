@@ -44,6 +44,14 @@ impl Model for Sig87 {
 }
 
 impl Public65 {
+    /// Its bytes.
+    #[total]
+    pub fn to_bytes(&self) -> [u8; 1952]
+        ensures { result ≡ self.now }
+    {
+        self.0
+    }
+
     /// A public key as received, for instance off the wire.
     #[total]
     pub fn from_bytes(bytes: [u8; 1952]) -> Public65
@@ -61,6 +69,14 @@ impl Public65 {
 }
 
 impl Public87 {
+    /// Its bytes.
+    #[total]
+    pub fn to_bytes(&self) -> [u8; 2592]
+        ensures { result ≡ self.now }
+    {
+        self.0
+    }
+
     #[total]
     pub fn from_bytes(bytes: [u8; 2592]) -> Public87
         ensures { result ≡ bytes }
@@ -76,6 +92,14 @@ impl Public87 {
 }
 
 impl Sig65 {
+    /// Its bytes.
+    #[total]
+    pub fn to_bytes(&self) -> [u8; 3309]
+        ensures { result ≡ self.now }
+    {
+        self.0
+    }
+
     #[total]
     pub fn from_bytes(bytes: [u8; 3309]) -> Sig65
         ensures { result ≡ bytes }
@@ -91,6 +115,14 @@ impl Sig65 {
 }
 
 impl Sig87 {
+    /// Its bytes.
+    #[total]
+    pub fn to_bytes(&self) -> [u8; 4627]
+        ensures { result ≡ self.now }
+    {
+        self.0
+    }
+
     #[total]
     pub fn from_bytes(bytes: [u8; 4627]) -> Sig87
         ensures { result ≡ bytes }

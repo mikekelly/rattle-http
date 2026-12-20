@@ -1,0 +1,406 @@
+//! The I1 demonstrator's driver (INTERFACES.md I1), as a proved program: its verdict covers this
+//! file, the consumer `shared_demo` and every function that they call in `rattle_http_shared`,
+//! and through it in `mldsa`, `sha3` and `keccak`, down to the executable. It is
+//! `#![never_panics]`: no input makes it panic. That it answers a malformed line with exit status
+//! 2, and everything it prints, are not proved: the tests check them.
+//!
+//! Each line of input is one request, and gets one line of output. Each request is one
+//! operation: it opens an `Operation` with a fresh `CryptoLog` from the process's one `LogIds`.
+//! - `verify PK CRI SIG`: PK an ML-DSA-65 public key (1952 bytes), CRI the message (any bytes),
+//!   SIG a signature (3309 bytes). Prints `valid` or `invalid`, from `accept`, then the log's
+//!   length after it. A PK or SIG of another length is answered `invalid 0` with no call, as
+//!   the types can't hold it.
+//! - `repeat PK CRI SIG N`: N calls of `accept` in one operation (N decimal, at most 100000).
+//!   Prints how many returned true, the last answer (`valid`, `invalid`, or `none` for N = 0),
+//!   and the log's length after them.
+//! - `signverify NAME CRI`: in one operation, a TLS leaf key from `FixtureEntropy` named NAME
+//!   (any bytes), its self-signature of CRI by `sign_csr`, `accept` of that signature, and
+//!   `accept` of it with its first byte changed. Prints the public key, the signature, the two
+//!   answers and the log's length; or `keygen-failed`, or the signing error's name.
+//! - `fillsign NAME CRI N`: in one operation, a TLS leaf key, then N calls of `sign_csr` of CRI
+//!   (N at most 100000). Prints how many signed, the last outcome (`signed`, an error's name, or
+//!   `none`), and the log's length after them.
+//!
+//! Byte strings are in hex, read in either case and printed in lower case; CRI and NAME are `-`
+//! for no bytes, and no field may be empty. Fields are split by single spaces. Empty lines are
+//! skipped. At a malformed line it stops, with exit status 2. An input or output error gives
+//! status 1.
+
+#![targets("x86_64-linux")]
+#![never_panics]
+
+use rattle_http_shared::keys::{Entropy, FixtureEntropy, Public65, Sig65};
+use rattle_http_shared::sig::LogIds;
+use rattle_http_shared::SignError;
+use shared_demo::Operation;
+
+/// Reading and writing the protocol's text. None of it makes a system call.
+mod text {
+    /// The value of a hex digit.
+    pub fn hex_value(c: u8) -> Option<u8>
+        ensures { elim result [ Some v ↦ v < 16 | None ↦ ⊤ ] }
+    {
+        if c >= b'0' && c <= b'9' {
+            Some(c - b'0')
+        } else if c >= b'a' && c <= b'f' {
+            Some(c - b'a' + 10)
+        } else if c >= b'A' && c <= b'F' {
+            Some(c - b'A' + 10)
+        } else {
+            None
+        }
+    }
+
+    /// Bytes from hex digits, two to a byte.
+    pub fn unhex(text: &[u8]) -> Option<Vec<u8>> {
+        if text.len() % 2 != 0 {
+            return None;
+        }
+        let mut out = Vec::new();
+        let mut i: usize = 0;
+        while i < text.len() {
+            let high = match hex_value(text[i]) {
+                Some(v) => v,
+                None => return None,
+            };
+            let low = match hex_value(text[i + 1]) {
+                Some(v) => v,
+                None => return None,
+            };
+            out.push(high * 16 + low);
+            i += 2;
+        }
+        Some(out)
+    }
+
+    /// Bytes from hex digits, or none from "-". An empty field is malformed.
+    pub fn unhex_or_empty(text: &[u8]) -> Option<Vec<u8>> {
+        if same(text, b"-") {
+            return Some(Vec::new());
+        }
+        if text.is_empty() {
+            return None;
+        }
+        unhex(text)
+    }
+
+    /// Exactly `N` bytes, from 2N hex digits.
+    pub fn unhex_array<const N: usize>(text: &[u8]) -> Option<[u8; N]> {
+        let bytes = unhex(text)?;
+        if bytes.len() != N {
+            return None;
+        }
+        let mut out = [0u8; N];
+        out.copy_from_slice(bytes.as_slice());
+        Some(out)
+    }
+
+    fn digit(n: u8) -> u8
+        requires { n < 16 }
+    {
+        if n < 10 {
+            b'0' + n
+        } else {
+            b'a' + (n - 10)
+        }
+    }
+
+    /// Appends the bytes in hex.
+    pub fn push_hex(out: &mut Vec<u8>, bytes: &[u8]) {
+        for &b in bytes {
+            out.push(digit(b / 16));
+            out.push(digit(b % 16));
+        }
+    }
+
+    /// The bytes in hex, and a newline.
+    pub fn hex_line(bytes: &[u8]) -> Vec<u8> {
+        let mut out = Vec::new();
+        push_hex(&mut out, bytes);
+        out.push(b'\n');
+        out
+    }
+
+    /// The pieces of `text` between each `sep`: one more than there are separators.
+    pub fn split(text: &[u8], sep: u8) -> Vec<Vec<u8>> {
+        let mut parts = Vec::new();
+        let mut part = Vec::new();
+        for &c in text {
+            if c == sep {
+                parts.push(part);
+                part = Vec::new();
+            } else {
+                part.push(c);
+            }
+        }
+        parts.push(part);
+        parts
+    }
+
+    pub fn same(a: &[u8], b: &[u8]) -> bool {
+        a == b
+    }
+}
+
+/// A word, and a newline.
+fn word_line(word: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    out.extend_from_slice(word);
+    out.push(b'\n');
+    out
+}
+
+fn verdict_word(valid: bool) -> &'static [u8] {
+    if valid { b"valid" } else { b"invalid" }
+}
+
+fn error_word(e: SignError) -> &'static [u8] {
+    match e {
+        SignError::InvalidSigningKey => b"invalid-signing-key",
+        SignError::RejectionSampling => b"rejection-sampling",
+        SignError::ContextTooLong => b"context-too-long",
+        SignError::LogFull => b"log-full",
+    }
+}
+
+/// Appends a number in decimal.
+fn push_decimal(out: &mut Vec<u8>, n: usize) {
+    let mut digits = Vec::new();
+    let mut rest = n;
+    loop {
+        digits.push(b'0' + (rest % 10) as u8);
+        rest /= 10;
+        if rest == 0 {
+            break;
+        }
+    }
+    loop {
+        match digits.pop() {
+            Some(d) => out.push(d),
+            None => break,
+        }
+    }
+}
+
+/// A decimal count of at most 100000.
+fn count(text: &[u8]) -> Option<usize> {
+    if text.is_empty() || text.len() > 6 {
+        return None;
+    }
+    let mut n: usize = 0;
+    for &c in text {
+        if c < b'0' || c > b'9' {
+            return None;
+        }
+        n = n.checked_mul(10)?.checked_add((c - b'0') as usize)?;
+    }
+    if n > 100000 {
+        return None;
+    }
+    Some(n)
+}
+
+/// The public key and signature, if they have the right lengths.
+fn key_and_signature(pk: &[u8], sig: &[u8]) -> Option<(Public65, Sig65)> {
+    if pk.len() != 1952 || sig.len() != 3309 {
+        return None;
+    }
+    let mut pk_array = [0u8; 1952];
+    pk_array.copy_from_slice(pk);
+    let mut sig_array = [0u8; 3309];
+    sig_array.copy_from_slice(sig);
+    Some((Public65::from_bytes(pk_array), Sig65::from_bytes(sig_array)))
+}
+
+/// `verify PK CRI SIG`
+fn verify(ids: &mut LogIds, pk: &[u8], cri: &[u8], sig: &[u8]) -> Option<Vec<u8>> {
+    let pk = text::unhex_or_empty(pk)?;
+    let cri = text::unhex_or_empty(cri)?;
+    let sig = text::unhex_or_empty(sig)?;
+    let mut out = Vec::new();
+    match key_and_signature(pk.as_slice(), sig.as_slice()) {
+        Some((pk, sig)) => {
+            let mut op = Operation::open(ids);
+            let valid = shared_demo::accept(&mut op, &pk, cri.as_slice(), &sig);
+            out.extend_from_slice(verdict_word(valid));
+            out.push(b' ');
+            push_decimal(&mut out, op.log_len());
+        }
+        None => out.extend_from_slice(b"invalid 0"),
+    }
+    out.push(b'\n');
+    Some(out)
+}
+
+/// `repeat PK CRI SIG N`
+fn repeat(ids: &mut LogIds, pk: &[u8], cri: &[u8], sig: &[u8], n: &[u8]) -> Option<Vec<u8>> {
+    let pk = text::unhex_or_empty(pk)?;
+    let cri = text::unhex_or_empty(cri)?;
+    let sig = text::unhex_or_empty(sig)?;
+    let n = count(n)?;
+    let (pk, sig) = key_and_signature(pk.as_slice(), sig.as_slice())?;
+    let mut op = Operation::open(ids);
+    let mut accepted: usize = 0;
+    let mut last: &[u8] = b"none";
+    let mut i: usize = 0;
+    while i < n {
+        let valid = shared_demo::accept(&mut op, &pk, cri.as_slice(), &sig);
+        if valid {
+            accepted = accepted.saturating_add(1);
+        }
+        last = verdict_word(valid);
+        i += 1;
+    }
+    let mut out = Vec::new();
+    push_decimal(&mut out, accepted);
+    out.push(b' ');
+    out.extend_from_slice(last);
+    out.push(b' ');
+    push_decimal(&mut out, op.log_len());
+    out.push(b'\n');
+    Some(out)
+}
+
+/// `signverify NAME CRI`
+fn signverify(ids: &mut LogIds, name: &[u8], cri: &[u8]) -> Option<Vec<u8>> {
+    let name = text::unhex_or_empty(name)?;
+    let cri = text::unhex_or_empty(cri)?;
+    let mut entropy = FixtureEntropy::new(name.as_slice());
+    let mut op = Operation::open(ids);
+    let key = match shared_demo::generate(&mut op, &mut entropy) {
+        Some(key) => key,
+        None => return Some(word_line(b"keygen-failed")),
+    };
+    let rnd = match entropy.draw() {
+        Some(rnd) => rnd,
+        None => return Some(word_line(b"entropy-failed")),
+    };
+    let sig = match shared_demo::sign(&mut op, &key, cri.as_slice(), rnd) {
+        Ok(sig) => sig,
+        Err(e) => return Some(word_line(error_word(e))),
+    };
+    let pk = key.public_key();
+    let valid = shared_demo::accept(&mut op, &pk, cri.as_slice(), &sig);
+    let mut changed = sig.to_bytes();
+    changed[0] ^= 1;
+    let changed_sig = Sig65::from_bytes(changed);
+    let changed_valid = shared_demo::accept(&mut op, &pk, cri.as_slice(), &changed_sig);
+    let mut out = Vec::new();
+    text::push_hex(&mut out, pk.to_vec().as_slice());
+    out.push(b' ');
+    text::push_hex(&mut out, sig.to_vec().as_slice());
+    out.push(b' ');
+    out.extend_from_slice(verdict_word(valid));
+    out.push(b' ');
+    out.extend_from_slice(verdict_word(changed_valid));
+    out.push(b' ');
+    push_decimal(&mut out, op.log_len());
+    out.push(b'\n');
+    Some(out)
+}
+
+/// `fillsign NAME CRI N`
+fn fillsign(ids: &mut LogIds, name: &[u8], cri: &[u8], n: &[u8]) -> Option<Vec<u8>> {
+    let name = text::unhex_or_empty(name)?;
+    let cri = text::unhex_or_empty(cri)?;
+    let n = count(n)?;
+    let mut entropy = FixtureEntropy::new(name.as_slice());
+    let mut op = Operation::open(ids);
+    let key = match shared_demo::generate(&mut op, &mut entropy) {
+        Some(key) => key,
+        None => return Some(word_line(b"keygen-failed")),
+    };
+    let mut signed: usize = 0;
+    let mut last: &[u8] = b"none";
+    let mut i: usize = 0;
+    while i < n {
+        let rnd = match entropy.draw() {
+            Some(rnd) => rnd,
+            None => return Some(word_line(b"entropy-failed")),
+        };
+        match shared_demo::sign(&mut op, &key, cri.as_slice(), rnd) {
+            Ok(_) => {
+                signed = signed.saturating_add(1);
+                last = b"signed";
+            }
+            Err(e) => last = error_word(e),
+        }
+        i += 1;
+    }
+    let mut out = Vec::new();
+    push_decimal(&mut out, signed);
+    out.push(b' ');
+    out.extend_from_slice(last);
+    out.push(b' ');
+    push_decimal(&mut out, op.log_len());
+    out.push(b'\n');
+    Some(out)
+}
+
+/// The line to print for one line of input, or None if it is malformed.
+fn answer(ids: &mut LogIds, line: &[u8]) -> Option<Vec<u8>> {
+    let mut text = line;
+    if !text.is_empty() && text[text.len() - 1] == b'\n' {
+        text = text.split_at(text.len() - 1).0;
+    }
+    if text.is_empty() {
+        return Some(Vec::new());
+    }
+    let fields = text::split(text, b' ');
+    let word = match fields.get(0) {
+        Some(word) => word.as_slice(),
+        None => return None,
+    };
+    let n = fields.len();
+    if n == 4 && text::same(word, b"verify") {
+        return verify(ids, fields[1].as_slice(), fields[2].as_slice(), fields[3].as_slice());
+    }
+    if n == 5 && text::same(word, b"repeat") {
+        return repeat(ids, fields[1].as_slice(), fields[2].as_slice(), fields[3].as_slice(), fields[4].as_slice());
+    }
+    if n == 3 && text::same(word, b"signverify") {
+        return signverify(ids, fields[1].as_slice(), fields[2].as_slice());
+    }
+    if n == 4 && text::same(word, b"fillsign") {
+        return fillsign(ids, fields[1].as_slice(), fields[2].as_slice(), fields[3].as_slice());
+    }
+    None
+}
+
+/// Standard input and output.
+mod serving {
+    use std::io::{self, BufWriter, Write};
+
+    /// Answers each line until the input ends. Ok(false) if a line was malformed.
+    #[unconfined]
+    pub fn serve() -> io::Result<bool> {
+        let input = io::stdin();
+        let mut output = BufWriter::new(io::stdout());
+        let mut line = String::new();
+        let mut ids = super::LogIds::new();
+        loop {
+            line.clear();
+            if input.read_line(&mut line)? == 0 {
+                break;
+            }
+            match super::answer(&mut ids, line.as_bytes()) {
+                Some(text) => output.write_all(text.as_slice())?,
+                None => {
+                    output.flush()?;
+                    return Ok(false);
+                }
+            }
+        }
+        output.flush()?;
+        Ok(true)
+    }
+}
+
+#[unconfined]
+fn main() -> u8 {
+    match serving::serve() {
+        Ok(true) => 0,
+        Ok(false) => 2,
+        Err(_) => 1,
+    }
+}

@@ -1,0 +1,106 @@
+//! The I1 demonstrator's consumer (INTERFACES.md I1): it uses `rattle_http_shared` as B, C and
+//! D2 will, from outside the crate.
+//!
+//! An `Operation` owns its `CryptoLog` by move and records the log's id when it opens. `accept`
+//! decides whether a CSR's self-signature verifies, and its contract is two-sided: it returns
+//! true exactly when the operation's own log, with its recorded id, gained an ok Verify entry
+//! for exactly (pk, M, sig) during the call.
+
+#![targets("x86_64-linux")]
+#![never_panics]
+
+use core::marker::Model;
+use rattle_http_shared::keys::{Entropy, Public65, Rnd32, Sig65, TlsLeafKey};
+use rattle_http_shared::sig::{self, CryptoLog, LogIds};
+use rattle_http_shared::SignError;
+
+/// One operation: its own log, and the id that the log had when the operation opened.
+#[derive(Drop)]
+pub struct Operation {
+    log: CryptoLog,
+    recorded: u64,
+    ghost own: { log.id ≡ recorded },
+}
+
+impl Model for Operation {
+    ghost Value = { specs.Operation };
+    ghost Operation = { λ log recorded. specs.operation log recorded };
+}
+
+impl Operation {
+    /// Opens an operation with a fresh log, and records its id.
+    #[partial]
+    pub fn open(ids: &mut LogIds) -> Operation
+        ensures {
+            (result.log.entries ≡ []) × (result.log.id ≡ ids.old.next)
+            × (result.recorded ≡ ids.old.next) × (ids.new.next ≡ ids.old.next + 1)
+        }
+    {
+        let log = sig::new_log(ids);
+        let recorded = log.id();
+        Operation { log, recorded }
+    }
+
+    /// The next operation, for instance the next request on a connection: the old one's log is
+    /// dropped, and the new one opens a fresh log.
+    #[partial]
+    pub fn reopen(self, ids: &mut LogIds) -> Operation
+        ensures {
+            (result.log.entries ≡ []) × (result.log.id ≡ ids.old.next)
+            × (result.recorded ≡ ids.old.next) × (ids.new.next ≡ ids.old.next + 1)
+        }
+    {
+        let Operation { log, recorded } = self;
+        let _ = (log, recorded);
+        Operation::open(ids)
+    }
+
+    #[total]
+    pub fn recorded(&self) -> u64
+        ensures { result ≡ self.now.recorded }
+    {
+        self.recorded
+    }
+
+    #[total]
+    pub fn log_id(&self) -> u64
+        ensures { result ≡ self.now.log.id }
+    {
+        self.log.id()
+    }
+
+    #[total]
+    pub fn log_len(&self) -> usize
+        ensures { result ≡ length self.now.log.entries }
+    {
+        self.log.len()
+    }
+}
+
+/// Whether `sig` is pk's self-signature of the CertificationRequestInfo DER `cri`: true exactly
+/// when this operation's own log, with its recorded id, gained an ok Verify entry for exactly
+/// (pk, cri, sig) during this call.
+#[partial]
+pub fn accept(op: &mut Operation, pk: &Public65, cri: &[u8], sig: &Sig65) -> bool
+    ensures accepted { result ≡ true → specs.Gained op.old op.new pk.now cri.now sig.now }
+    ensures refused { result ≡ false → specs.Gained op.old op.new pk.now cri.now sig.now → ⊥ }
+    ensures recorded { op.new.recorded ≡ op.old.recorded }
+{
+    sig::verify_csr_sig(&mut op.log, pk, cri, sig)
+}
+
+/// A TLS leaf key, made in this operation's log.
+#[partial]
+pub fn generate<E: Entropy>(op: &mut Operation, e: &mut E) -> Option<TlsLeafKey>
+    ensures { op.new.recorded ≡ op.old.recorded }
+{
+    sig::generate_tls_leaf(&mut op.log, e)
+}
+
+/// The leaf key's CSR self-signature of `cri`, signed in this operation's log.
+#[partial]
+pub fn sign(op: &mut Operation, k: &TlsLeafKey, cri: &[u8], rnd: Rnd32) -> Result<Sig65, SignError>
+    ensures { op.new.recorded ≡ op.old.recorded }
+{
+    sig::sign_csr(&mut op.log, k, cri, rnd)
+}

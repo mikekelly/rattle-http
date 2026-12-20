@@ -1,0 +1,53 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.shared_demo.crate.needs use accept-returns-clause-accepted-goal, accept-returns-clause-refused-goal
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use List, None, Some, true, false, [], length, ℕ, ◌++◌, ◌∷◌, ◌<◌, ◌≡◌, ◌≤◌, inl, inr, ◌⊎◌
+from native.List use get_elem?, get_elem?-eq-none
+from Rattle.rattle_http_shared.types use CsrSelf, LOG_LIMIT, Verify
+from Rattle.rattle_http_shared.specs.Sig use entry
+from std.List use append-nil, append_assoc
+from std.Path use refl, sym, ap, ◌∙◌
+
+pub ruleset default_tactic = (auto, append-nil, append_assoc)
+
+-- What is found at the index past a list's end, once one item is appended: that item.
+pub found_at_end : {A : Type 0} (xs : List A) (x : A) → get_elem? (xs ++ [ x ]) (length xs) ≡ Some x
+found_at_end [] x = refl
+found_at_end (z ∷ xs) x = found_at_end xs x
+
+-- Anything found at or past the old end, once one item is appended, is that item.
+pub found_past_end : {A : Type 0} (xs : List A) (x y : A) (i : ℕ) → length xs ≤ i → get_elem? (xs ++ [ x ]) i ≡ Some y → y ≡ x
+found_past_end [] x y zero _ h = cc h
+found_past_end [] x y (suc i) _ h = absurd (cc h)
+found_past_end (z ∷ xs) x y zero le _ = absurd (omega le)
+found_past_end (z ∷ xs) x y (suc i) le h = found_past_end xs x y i (omega le) h
+
+-- `accept` returns what `verify_csr_sig` returns. Below the limit, the log gained exactly one
+-- entry, at the old length, whose ok is the result; at the limit, the result is false and the
+-- log is unchanged. The log's id is unchanged, and the operation's invariant says that it is
+-- the recorded one.
+pub accept-returns-clause-accepted {𝓁} : accept-returns-clause-accepted-goal {𝓁}
+accept-returns-clause-accepted known accepted =
+  let room_or_full : (length known.fields_of-op.log.entries < LOG_LIMIT) ⊎ (LOG_LIMIT ≤ length known.fields_of-op.log.entries) = omega in
+  elim room_or_full [
+    inl room ↦ rw (known.fields_of-op.is, known.end-op) (refl, known.verify_csr_sig.ensures.id ∙ known.invariant_of-op.own, (length known.fields_of-op.log.entries, omega, rw (known.verify_csr_sig.ensures.room room, accepted) (found_at_end known.fields_of-op.log.entries (entry Verify CsrSelf known.args.pk.now known.args.cri.now known.args.sig.now true))))
+  | inr full ↦ absurd (cc ((known.verify_csr_sig.ensures.full full).1, accepted))
+  ]
+
+pub accept-returns-clause-refused {𝓁} : accept-returns-clause-refused-goal {𝓁}
+accept-returns-clause-refused known refused gained =
+  let g = rw (known.fields_of-op.is, known.end-op) at gained in
+  let i = g.2.0 in
+  let past = g.2.1 in
+  let at_i = g.2.2 in
+  let room_or_full : (length known.fields_of-op.log.entries < LOG_LIMIT) ⊎ (LOG_LIMIT ≤ length known.fields_of-op.log.entries) = omega in
+  elim room_or_full [
+    inl room ↦
+      let same = found_past_end _ _ _ i past (rw (known.verify_csr_sig.ensures.room room) at at_i) in
+      absurd (cc (ap (λ e. e.ok) same, refused))
+  | inr full ↦
+      absurd (cc (rw ((known.verify_csr_sig.ensures.full full).0) at at_i, get_elem?-eq-none known.fields_of-op.log.entries past))
+  ]

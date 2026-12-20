@@ -1,0 +1,24 @@
+-- What the demonstrator's consumer promises (INTERFACES.md I1, "The I1 demonstrator").
+
+from Prim.Native.Nat use ℕ
+from RattleGenerated.Prelude use List, Some, true, ◌≡◌, ◌≤◌
+from native.List use get_elem?, length
+from Rattle.rattle_http_shared.specs.Sig use Log, entry
+from Rattle.rattle_http_shared.types use CsrSelf, Verify
+
+-- An operation as contracts see it: its log, and the log id that it recorded when it opened.
+pub record Operation : Type 0 where
+  pub log : Log
+  pub recorded : ℕ
+
+abbrev pub operation : Log → ℕ → Operation
+operation l r = record { log = l; recorded = r }
+
+-- Between `old` and `new`, the operation's own log, still carrying the id that the operation
+-- recorded, gained an ok Verify entry for exactly the CSR self-signature (pk, M, sig): there is
+-- one at an index that the log did not have before, so it was appended in between, to this
+-- operation's log and no other.
+abbrev pub Gained : Operation → Operation → List ℕ → List ℕ → List ℕ → Type 0
+Gained old new pk m s =
+  (new.recorded ≡ old.recorded) × (new.log.id ≡ new.recorded)
+  × ((i : ℕ) × (length old.log.entries ≤ i) × (get_elem? new.log.entries i ≡ Some (entry Verify CsrSelf pk m s true)))

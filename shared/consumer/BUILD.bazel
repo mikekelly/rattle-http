@@ -1,0 +1,12 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+# The I1 demonstrator's consumer (INTERFACES.md I1): an operation that owns its CryptoLog, and
+# `accept`, whose two-sided contract rests on that log's entries alone.
+rattle_library(
+    name = "shared_demo",
+    deps = [
+        "//rattle_http_shared",
+        "@rattle//library/std",
+    ],
+    visibility = ["//visibility:public"],
+)
