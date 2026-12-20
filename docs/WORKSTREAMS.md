@@ -10,6 +10,17 @@ CONVENTIONS.
 
 Newest first. Each entry names the document, the section, and the workstreams that must act.
 
+**Proposed change from E (HTTP/1.1 lead), awaiting the orchestrator** (Astra's conformance review
+E-R2, finding S6; rattle-http1 `docs/REVIEWS.md`).
+
+- **E-CR4 (PROFILE.md "Size limits", the generated maximum of the HTTP status line; editorial,
+  affects no code).** The row says "< 40" for the status line, but E's own 431 is
+  `HTTP/1.1 431 Request Header Fields Too Large`, 44 bytes without CRLF (RFC 6585's reason
+  phrase; the encoders' output was measured). Proposal: "< 48" (E's longest generated status line
+  is the 431's). The accepted limit (512) is unchanged and respected. Alternative, if the
+  generated maximum must stay below 40: shorten the reason phrase (it is optional text), which
+  changes E's error responses and their known answers.
+
 **CR-3 (20 Dec, about 18:10 UTC).** F-CR5 approved: THEOREM.md's H-WRAP-SIGN now has F-CR5's
 wording, and H-WRAP-KEYGEN names `generate_*_from`. **Shared-crate protocol from now on:**
 B, C, D2 and F consume `rattle-http/shared` through a `local_path_override` to the live tree, so
