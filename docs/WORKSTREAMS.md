@@ -10,6 +10,59 @@ CONVENTIONS.
 
 Newest first. Each entry names the document, the section, and the workstreams that must act.
 
+**F-I1-GATE (20 Dec, about 15:23 UTC; independently rebuilt and retested by the A/F lead at
+15:46 UTC): the I1 demonstrator passes. B, C and D2 may now implement against I1.**
+
+- **What passed.** `rattle-http/shared` at `e8a359b` (crate `rattle_http_shared`, consumer
+  `shared_demo`, proved driver `cli/demo`). `slice-lock 8-15 -- bazel build //rattle_http_shared
+  //consumer:shared_demo //cli:demo` exits 0; compiler `f33002fb…47e0`; pins `rattle_mldsa`
+  `f36032f`, `rattle_sha3` `74185fa`; driver SHA-256 `835e3af7…b953`. Tests on that driver:
+  255 ML-DSA-65 vectors (Wycheproof and ACVP, empty context) plus changed signatures and
+  sign-then-verify, 12 capacity checks, 12 operations with distinct log ids, every purpose, 2,024
+  DNS names, 15 malformed protocol lines.
+- **The refusal table (INTERFACES.md I1).** 30 exact plants in `shared/tests/mutations.py`,
+  recorded in `shared/docs/PROOFS.md`: unconditional acceptance, a different message, key,
+  signature or purpose, a predating entry, another operation's entry, log replacement,
+  truncation and alteration, and capacity are refused by **proof**; constructing an `Entry` or
+  a `CryptoLog`, editing entries, reading a seed, making an `Rnd32` and a wrong-role key are
+  refused by the **compiler**; a wrapper that ignores the primitive's result is caught by the
+  **tests** (the reviewed bridge H-WRAP-*). None is caught by neither.
+- **How consumers use it.** Read `shared/README.md` (claims table) and the contracts in
+  `shared/rattle_http_shared/src/sig.rt`. Spellings that differ from the I1 sketch (all
+  strengthenings or additions): `generate_*<E: Entropy>` also return `None`, log unchanged and
+  no primitive call, when entropy fails; `LogIds` has no public constructor and is handed out
+  once per process (`LogIds::take`); public keys are recorded in entries as bytes; every
+  wrapper is `#[partial]` (from rattle-mldsa).
+- **Not yet done.** The independent (Astra) conformance review of the shared crate and of the
+  H-WRAP-* lines; `docs/SPEC-REVIEW.md` for the DNS twin.
+
+**Proposed changes from F (A/F lead), awaiting the orchestrator.** None blocks the gate.
+
+- **F-CR1 (INTERFACES.md I1, "Per-operation logs"; affects B, C, D2, F).** Id uniqueness is a
+  run-time fact, not a theorem: with two `LogIds`, a log carrying an operation's recorded id
+  and older entries could be moved in, and the frozen predicate would still hold. The crate now
+  enforces one `LogIds` per process at run time (`TakeOnce`). Proposed text: "`LogIds` is
+  obtained once per process (`LogIds::take`); id uniqueness across a process rests on that
+  run-time guard (reviewed), not on a contract", or else decide that the owned ghost resource
+  route of I1's last paragraph is required.
+- **F-CR2 (INTERFACES.md I1, the `generate_*` row; affects B, D2, F).** KeyGen entries record a
+  purpose, not a role: root and intermediate key generation are indistinguishable in a log, and
+  the TLS leaf key (two purposes) records `TlsServerCv`. Proposed: add a `role` to KeyGen
+  entries, or state that role separation rests on the key types (O1 by typing) only.
+- **F-CR3 (INTERFACES.md I1, "Entropy and time").** The frozen equations do not say what
+  happens when entropy fails. Built: `None`, log unchanged, no primitive call. Proposed: record
+  that as the frozen behaviour.
+- **F-CR4 (`tools/slice-lock`; affects every lead).** A Bazel server started under `slice-lock`
+  inherits fd 9 and holds the slice lock until `bazel shutdown` (it held 8-15 for about five
+  minutes). Proposed fix: run the command as a child with `9>&-` instead of `exec`, or start
+  the server outside the lock first (`nice -n 19 taskset -c SLICE bazel info`), as F now does.
+- **A-CR1 (INTERFACES.md I4, the `sign_actions` row; affects A, F).** See rattle-cat
+  `docs/PLAN.md` §A.3: A counts `sign_actions` from the signer's `Invoked(op)` records, and
+  accepted `SignExecuted(op)` inputs separately (`executed_acks ≤ sign_actions`, equal at
+  every dispatch boundary under F's signer protocol). Read literally ("SignExecuted accepted"),
+  H1's `sign_successes ≤ sign_actions` fails between the signer's call and the delivery of
+  `SignExecuted`, so it could hold only at dispatch boundaries.
+
 **W0-D2-1 (20 Dec, proposed by D in rattle-tls docs/PLAN-D2.md §11; approved by the orchestrator).**
 The TLS deviations fall within the test subset Mike accepted (no HRR, PSK, early data, tickets,
 KeyUpdate or client authentication); D-T6, D-T8 and D-T9 are engineering consequences of the
