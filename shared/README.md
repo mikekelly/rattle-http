@@ -16,10 +16,11 @@ Local, unpublished, not pushed. MIT ([LICENSE](LICENSE)); see [NOTICE](NOTICE).
 | `rattle_http_shared/src/keys.rt` | `Public65`, `Public87`, `Sig65`, `Sig87`; `AccountKey`, `TlsLeafKey`, `RootKey`, `IntermediateKey`; `Rnd32`, `Entropy`, `OsEntropy`, `FixtureEntropy` |
 | `rattle_http_shared/src/dns.rt` | `DnsName`, `dns_name`, `dns_name_from_wire`, `DnsNameSet` |
 | `rattle_http_shared/specs/` | `Sig.antt` (what contracts see of a log), `Msg.antt` (the messages M), `Dns.antt` (`Canonical`), `Kats.antt` (known answers, by kernel evaluation) |
-| `consumer/` | `shared_demo`: `Operation` (owns its log, records its id) and `accept` |
+| `consumer/` | `shared_demo`: `Operation` (owns its log, records its id), `accept` and `accept_next` |
 | `cli/` | `demo`, the proved driver |
 | `tests/` | `vectors.py`, `capacity.py`, `operations.py`, `purposes.py`, `dns.py`, `protocol.py`; `mutations.py` (the planted bugs) |
 | `docs/PROOFS.md` | How the proofs go, and every planted bug with what caught it |
+| `docs/SPEC-REVIEW.md` | The DNS and message twins read against INTERFACES.md §0 and I1 |
 | `testdata/SOURCES.md` | The pinned vectors the tests read |
 
 ## Reproducing
@@ -30,14 +31,12 @@ sha256sum ../../rattle/rattle/build/rattle   # f33002fbf311d44a0c1d4df229dbcbed5
 for t in vectors capacity protocol operations purposes dns; do python3 -I tests/$t.py; done
 ```
 
-`user.bazelrc` (untracked) holds the two lines of CONVENTIONS.md. Start the Bazel server
-outside the lock (`nice -n 19 taskset -c 8-15 bazel info`) before the first locked build: a
-server started under `slice-lock` inherits the lock's file descriptor and keeps the slice
-locked until `bazel shutdown`.
+`user.bazelrc` (untracked) holds the two lines of CONVENTIONS.md. Plant bugs only in a disposable
+worktree (`tests/mutations.py`, `docs/PROOFS.md`).
 
-**Last result (20 December 2026).** Rattle `3237c149`, compiler SHA-256 `f33002fb…47e0`;
+**Last result (20 December 2026, revision `189eaac` and its documentation).** Rattle `3237c149`, compiler SHA-256 `f33002fb…47e0`;
 `rattle_mldsa` `f36032f3`, `rattle_sha3` `74185faa`. The build exits 0; `bazel-bin/cli/demo`
-has SHA-256 `835e3af7fab6cffc016039dd8aa75702c62cd344f7cf724d248d6c84b108b953`. Tests:
+has SHA-256 `4490aafa85a5b872d4037de9c3675152b113135005f5b7e70f7548c815fea0c3`. Tests:
 
 | Test | Result |
 |---|---|
@@ -74,11 +73,11 @@ Every row of INTERFACES.md I1's refusal table is refused (docs/PROOFS.md):
 | Change | Refused by |
 |---|---|
 | `accept` returns `true` unconditionally (1) | proof |
-| an entry for a different message (2a), key (2b), signature (2c) or purpose (2d) | proof |
-| an identical ok entry that predates the operation: a remembered earlier verdict (3a); a reopened operation keeping its earlier log (3b) | proof |
-| an ok entry from another operation's log (4) | proof |
-| replacing (5a), truncating (5b), changing the id of (5c), altering an entry of (5d) or appending twice to (5e) the log inside a call | proof (the list equations) |
-| constructing an `Entry` (6a) or a `CryptoLog` (6b), or changing an entry (6c), from outside the crate; reading a seed (6d); making an `Rnd32` (6e); a key of the wrong role (6f) | compiler |
+| an entry for a different message (2a), key (2b) or signature (2c); a different purpose alone, with key, message, signature and verdict the same (2e); purpose and message both (2d) | proof |
+| an identical ok entry that predates the operation: the previous operation's ok verification of exactly (pk, cri, sig), accepted in a fresh operation without an entry there (3c); also a Boolean remembered within one operation (3a) and a `reopen` that keeps the previous operation (3b) | proof |
+| an ok entry from another operation's log, opened from the same `LogIds` (4) | proof |
+| a fresh log moved into the operation, which keeps its recorded id (5a); truncating (5b), changing the id of (5c), altering an entry of (5d) or appending twice to (5e) the log inside a call | proof (the operation's invariant, the list equations) |
+| constructing an `Entry` (6a) or a `CryptoLog` (6b), editing an entry (6c) or pushing one (6g) from outside the crate; reading a seed (6d); making an `Rnd32` (6e); a key of the wrong role (6f) | compiler |
 | reaching `LOG_LIMIT` on verify (7a), on sign (7b), or checking it off by one (7c) | proof, and the capacity test on a build without proofs |
 | a wrapper that ignores the primitive's verdict (8a) or discards its signature (8b) | test (the reviewed bridge: both still prove) |
 
