@@ -156,3 +156,24 @@ domain, the validator domain and the OpenSSL recipe are corrected (8–14). B al
 W0-D2-1 and agreed PLAN-D2 §4.5's alert mapping unchanged (rattle-pki `docs/REVIEWS.md`).
 **Not re-reviewed:** revision 2 had no second Astra pass; the conformance review at hand-off covers
 it.
+
+## E-R1: Astra 6.3 (high), plan review of rattle-http1 (workstream E)
+
+**What was reviewed.** `rattle-http1@9eef202`, `docs/PLAN.md` revision 1, against this
+repository at `680b107`. **The run:** `/home/ubuntu/code/rattle/logs/astra-http1-plan/`
+(`question.md`, `events.jsonl`, `verdict.md`), read-only `codex exec` per CONVENTIONS.md.
+
+**Verdict:** "Revise": the architecture and the zero-consumption strategy approved; blocking
+findings on target and framing dispositions (B1, B2), Connection-option separation (B3),
+outbound profile requirements (B4), the I3 input precondition (B5), the engine theorem set and
+I-2 (B6), and failure and acknowledgement semantics (B7). **Disposition:** rattle-http1
+`docs/PLAN.md` revision 2 (`5c52f70`), before any twin or code; every finding's disposition is in
+rattle-http1 `docs/REVIEWS.md` ("E-R1"). In short: a method-aware target classifier with percent
+triplets validated (B1); four check stages with Transfer-Encoding parsed as a list (`chunked`
+last and once is 501, otherwise 400) and token-list validity for Connection, Expect and Upgrade
+(B2); Connection options separated in the twin (B3); send predicates for both directions,
+mandatory Date (B4); the engine consumes as it reads into bounded state, so no history
+precondition is needed and every claim is about the bytes consumed (B5); T-AGREE, T-PART,
+T-SUFFIX, T-NODISPATCH and T-BOUND restated (B6); total transition tables (B7). Change requests
+E-CR1–E-CR3 are proposed in WORKSTREAMS.md. **Not re-reviewed:** revision 2 had no second Astra
+pass; the conformance review at hand-off covers it.

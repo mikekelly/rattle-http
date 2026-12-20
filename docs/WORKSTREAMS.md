@@ -10,6 +10,37 @@ CONVENTIONS.
 
 Newest first. Each entry names the document, the section, and the workstreams that must act.
 
+**Proposed changes from E (HTTP/1.1 lead), awaiting the orchestrator** (rattle-http1
+`docs/PLAN.md` revision 2, §11, after Astra's plan review E-R1). E implements each as proposed;
+each is reversible.
+
+- **E-CR1 (INTERFACES.md I3, server error path; PROFILE "Origin responses"; affects F).** I3's
+  `specs.http1.error_response e` cannot carry `Date` (RFC 9110 §6.6.1: required on 4xx from an
+  origin with a clock; PROFILE: on every response) or drop content for a HEAD request (RFC 9110
+  §9.3.2 MUST NOT). Proposal: `error_response e head date`, where `date` is an IMF-fixdate that F
+  supplies when it opens the connection (`Server::open(auth, date)` refuses a date of the wrong
+  shape) and `head` is true when the received bytes begin with `HEAD SP`. The HEAD form keeps the
+  GET form's Content-Length. Also the 500 that replaces an unencodable response.
+- **E-CR2 (PROFILE.md "Deviations", D-H3; affects F's evidence registry).** Add to D-H3: the
+  client refuses obs-fold in responses (RFC 9112 §5.2 asks a user agent to replace it with SP).
+  Recorded as strict choices (not MUST deviations): the client accepts only `HTTP/1.1` status
+  lines; the server answers any other version with 501 (RFC 9110 §15.6.6's 505 is outside I3's
+  set); leading empty request lines are not skipped (RFC 9112 §2.2 SHOULD).
+- **E-CR3 (PROFILE.md "Dispositions": 400 versus 501).** The split is exact for origin-form,
+  asterisk-form (OPTIONS only), the Transfer-Encoding coding order (`chunked` last and once →
+  501, else 400) and the token lists, and narrower than RFC 3986/9110 for the inner grammar of
+  absolute- and authority-form targets (some invalid ones get 501, not 400) and for
+  parameterised transfer codings and expectations (400, not 501). Neither is ever accepted or
+  dispatched. Astra (E-R1 B1) asked for owner agreement before the distinction is claimed proved.
+- **E-note (for F, no change).** E's I3 spellings: per-event methods `input(buf)`, `eof()`,
+  `respond(&Response)` / `submit(&Request)`, `written(k)`, each returning `Step { consumed,
+  actions }`, and `output()` exposing the whole queue; `Server::open(auth, date)` and
+  `Client::open(auth)` check that `auth` is `host ":" port` (lower-case, 1–5 port digits).
+  While reading, the engine consumes every presented byte up to the end of the current message,
+  so F's adapter keeps only the suffix after a decision. Outgoing messages must satisfy E's send
+  predicates: requests carry `Connection: close`; responses carry one Date, `Connection: close`,
+  Allow on 405, and for HEAD F passes the GET representation (the engine writes the head only).
+
 **Proposed changes from B (PKI lead), awaiting the orchestrator** (rattle-pki `docs/PLAN.md`
 revision 2, §13). None blocks a running workstream.
 
