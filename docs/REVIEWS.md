@@ -251,3 +251,22 @@ B4 the I-2 bridge from a successful submit through acknowledgements to delivery 
 classification, a 253-byte host bound, T-BOUND proved, Connection separation implemented), except
 S6, proposed as **E-CR4** (WORKSTREAMS.md). A focused Astra re-review of the dispositions is
 recorded in rattle-http1 `docs/REVIEWS.md`.
+
+## C-R1: Astra 6.3 (high), plan review of rattle-jose (workstream C)
+
+**What was reviewed.** `rattle-jose@7673a04`, `docs/PLAN.md` revision 1, against this
+repository at `6b82fbb`. **The run:** `/home/ubuntu/code/rattle/logs/astra-jose-plan/`
+(`question.md`, `events.jsonl`, `verdict.md`), read-only `codex exec` per CONVENTIONS.md.
+
+**Verdict:** "Revise": the core design sound (original signing input, AKP, canonical base64,
+exact log-append equations); findings 1–8 blocking. **Disposition:** rattle-jose `docs/PLAN.md`
+revision 2 (`b89e15c`); every finding's disposition is in rattle-jose `docs/REVIEWS.md` ("C-R1").
+In short: row 6 is the literal frozen row (`alg` exactly `ML-DSA-65`, else
+badSignatureAlgorithm) (1); the key-form refusal sits after the url check, before account
+lookup (2, C-CR2); one `read_protected` twin step defines both `check` and `protected_nonce`,
+with twin lemmas tying them (3); the body and url limits are in the twin (4); the contract is
+scoped, two-sided and stated for calls that return (5); F-side obligations recorded (6, C-note);
+the RFC 9964 JWS is checked through the I1 wrapper and refused by the profile verifier (7); all
+three thumbprints by hashlib (8); C-CR1 and C-CR3 proposed. **Not re-reviewed:** revision 2 had no
+second Astra pass; the conformance review at hand-off covers it.
+

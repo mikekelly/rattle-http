@@ -10,6 +10,42 @@ CONVENTIONS.
 
 Newest first. Each entry names the document, the section, and the workstreams that must act.
 
+**Proposed changes from C (JOSE lead), 20 Dec about 19:50 UTC** (rattle-jose `docs/PLAN.md`
+revision 2, §5′, after Astra's plan review C-R1; rattle-jose `be16fe1`). C implements as below;
+each is reversible. None changes a running workstream's code except F's error mapping.
+
+- **C-CR1 (INTERFACES.md "C's result"; ACME.md "Request errors"; affects F).** `verify_jws`
+  returns `JwsError::LogFull` when the pre-signature verdict passed and the operation's log
+  was already at `LOG_LIMIT` (log unchanged, no signature check). F maps it to `500
+  serverInternal`, as B-CR4 does for `CsrError::LogFull`. A full log is never reported as a bad
+  signature.
+- **C-CR2 (ACME.md row 10; affects F).** Row 10's key resolution also refuses the wrong key form
+  (RFC 8555 §6.2: `jwk` only on newAccount, `kid` elsewhere) as `400 malformed`, before the
+  account lookup and after row 9's url check — the position INTERFACES' F section already
+  gives it. C returns `Refused(WrongKeyForm)`, decided through `KeyLookup::expects_jwk`.
+- **C-CR3 (PROFILE.md "Deviations"; affects F's evidence registry).** The JOSE profile's closed
+  member sets (envelope exactly three members; header exactly four; the AKP jwk exactly
+  `kty`/`alg`/`pub`) refuse members that RFC 7515 §4 and RFC 7517 §4 let a recipient ignore.
+  PROFILE already states these restrictions; C asks whether they also need deviation
+  identifiers (e.g. D-J1) in the registry. No code change either way.
+- **C-note (for F, no frozen change; spellings).** `jose_jws::verify_jws<K: KeyLookup>(log,
+  body, expected_url, keys) -> Result<JwsVerified, JwsError>`, with `JwsError = Refused(Refusal)
+  | LogFull | BadSignature` and `Refusal = Unreadable | BadSignatureAlgorithm | BadPublicKey |
+  Malformed | WrongUrl | WrongKeyForm | AccountDoesNotExist` (rows 4, 6, 7, 8, 9, 10, 10).
+  `KeyLookup` has `account_key(&self, kid) -> Option<Public65>` and `expects_jwk(&self) -> bool`
+  with ghost members `accounts` and `expects`; F's obligations: `accounts` is the current
+  account-URL → key map, `expects` is exactly "this route is newAccount", the log is the
+  operation's own, `expected_url` the advertised URL of the dispatched resource. **Row 4:**
+  `jose_jws::protected_nonce(body) -> ProtectedNonce = Unparseable | Missing | NotText |
+  Nonce(bytes)` is the same R4 step (`Unparseable` exactly when `verify_jws` would refuse
+  `Unreadable`, a twin theorem); a body the JSON subset refuses anywhere — a duplicate member,
+  a number, invalid UTF-8, over 32,768 bytes — is unreadable, so no nonce is identified. F
+  validates the nonce's form (22 base64url characters) at row 5; C requires only a string.
+  `KeyRef = Jwk(Public65) | Kid(Vec<u8>)`. The url limit (256 bytes) is checked by C at row 8.
+  The 2-certificate chain check after `jose_pem::decode_chain` is F's. SHA-256 for
+  fingerprints: rattle-sha2 branch `sha256` (`bdeba18`), `sha2::sha256(data, out)` with
+  `requires length data ≤ 2^61 − 1`, proved (H-SHA256 can move to Proved for one-shot SHA-256).
+
 **CR-5 (20 Dec, about 19:35 UTC): B-CR9 approved as built** (rattle-pki `ef67e27`, `pki/` only,
 additive; outside D2's build closure). F's signer calls `issue_by_intermediate` and reads
 `.signature()`; the issuer binding stays proved only inside `issue_by_*`.
