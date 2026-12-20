@@ -1,0 +1,128 @@
+# rattle-http/shared: `rattle_http_shared`
+
+The shared crate of the rattle-http programme (INTERFACES.md §0 and I1), in Rattle: canonical
+DNS names, role-typed ML-DSA keys and entropy, and the **per-operation `CryptoLog`** through
+which every ML-DSA signing, verification and key generation of the programme goes. It also
+holds the **I1 demonstrator**: a consumer crate outside the shared crate (`consumer/`,
+`shared_demo`) and the proved driver `cli/demo` that links both.
+
+Local, unpublished, not pushed. MIT ([LICENSE](LICENSE)); see [NOTICE](NOTICE).
+
+## Layout
+
+| Path | What |
+|---|---|
+| `rattle_http_shared/src/sig.rt` | `CryptoLog`, `Entry`, `LogIds`, `new_log`, and every wrapper: `verify_jws`/`sign_jws`, `verify_csr_sig`/`sign_csr`, `verify_tbs`/`sign_tbs_root`/`sign_tbs_intermediate`, `verify_tls_cv`/`sign_tls_cv`, `generate_account`/`generate_tls_leaf`/`generate_root`/`generate_intermediate`; the message builders |
+| `rattle_http_shared/src/keys.rt` | `Public65`, `Public87`, `Sig65`, `Sig87`; `AccountKey`, `TlsLeafKey`, `RootKey`, `IntermediateKey`; `Rnd32`, `Entropy`, `OsEntropy`, `FixtureEntropy` |
+| `rattle_http_shared/src/dns.rt` | `DnsName`, `dns_name`, `dns_name_from_wire`, `DnsNameSet` |
+| `rattle_http_shared/specs/` | `Sig.antt` (what contracts see of a log), `Msg.antt` (the messages M), `Dns.antt` (`Canonical`), `Kats.antt` (known answers, by kernel evaluation) |
+| `consumer/` | `shared_demo`: `Operation` (owns its log, records its id) and `accept` |
+| `cli/` | `demo`, the proved driver |
+| `tests/` | `vectors.py`, `capacity.py`, `operations.py`, `purposes.py`, `dns.py`, `protocol.py`; `mutations.py` (the planted bugs) |
+| `docs/PROOFS.md` | How the proofs go, and every planted bug with what caught it |
+| `testdata/SOURCES.md` | The pinned vectors the tests read |
+
+## Reproducing
+
+```sh
+sha256sum ../../rattle/rattle/build/rattle   # f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0
+../tools/slice-lock 8-15 -- bazel build //rattle_http_shared //consumer:shared_demo //cli:demo
+for t in vectors capacity protocol operations purposes dns; do python3 -I tests/$t.py; done
+```
+
+`user.bazelrc` (untracked) holds the two lines of CONVENTIONS.md. Start the Bazel server
+outside the lock (`nice -n 19 taskset -c 8-15 bazel info`) before the first locked build: a
+server started under `slice-lock` inherits the lock's file descriptor and keeps the slice
+locked until `bazel shutdown`.
+
+**Last result (20 December 2026).** Rattle `3237c149`, compiler SHA-256 `f33002fb…47e0`;
+`rattle_mldsa` `f36032f3`, `rattle_sha3` `74185faa`. The build exits 0; `bazel-bin/cli/demo`
+has SHA-256 `835e3af7fab6cffc016039dd8aa75702c62cd344f7cf724d248d6c84b108b953`. Tests:
+
+| Test | Result |
+|---|---|
+| `vectors.py` | 255 vectors (79 valid, 176 invalid; 33 of the invalid are published-valid signatures with a non-empty context, 7 have lengths the types refuse), 79 changed signatures, 9 sign-then-verify, 18 rechecks |
+| `capacity.py` | 12 checks: the 257th verification answers false and the log stays at 256; the 256th entry's next signing is `LogFull` and the log stays at 256 |
+| `operations.py` | 12 operations, 24 logs: each log's id is its operation's recorded id; a reopened operation has a fresh, empty log; ids never repeat |
+| `purposes.py` | 9 runs of all five purposes (99 verifications), 2 `OsEntropy` keys |
+| `dns.py` | 2024 names: 24 known answers and 2000 random (seed 1), against an independent reading of §0 |
+| `protocol.py` | 15 malformed lines (exit 2), 6 well-formed, a stop, one `LogIds` per process |
+
+Public test seeds: the fixture-entropy names in the tests (`demo-1`, `demo-2`, empty,
+`capacity`, `operations`, `purposes-1`, `purposes-2`) and `dns.py`'s seed 1. Nothing is skipped.
+
+## The I1 demonstrator
+
+`accept(op: &mut Operation, pk: &Public65, cri: &[u8], sig: &Sig65) -> bool` (consumer/src/lib.rt):
+
+```
+ensures accepted { result ≡ true → specs.Gained op.old op.new pk.now cri.now sig.now }
+ensures refused  { result ≡ false → specs.Gained op.old op.new pk.now cri.now sig.now → ⊥ }
+ensures recorded { op.new.recorded ≡ op.old.recorded }
+
+Gained old new pk m s =
+  (new.recorded ≡ old.recorded) × (new.log.id ≡ new.recorded)
+  × ((i : ℕ) × (length old.log.entries ≤ i)
+     × (get_elem? new.log.entries i ≡ Some (entry Verify CsrSelf pk m s true)))
+```
+
+So it returns true exactly when the operation's own log, still carrying the id that the
+operation recorded when it opened, gained an ok Verify entry for exactly (pk, M, sig) at an
+index the log did not have before the call. `Operation`'s invariant is `log.id ≡ recorded`.
+Every row of INTERFACES.md I1's refusal table is refused (docs/PROOFS.md):
+
+| Change | Refused by |
+|---|---|
+| `accept` returns `true` unconditionally (1) | proof |
+| an entry for a different message (2a), key (2b), signature (2c) or purpose (2d) | proof |
+| an identical ok entry that predates the operation: a remembered earlier verdict (3a); a reopened operation keeping its earlier log (3b) | proof |
+| an ok entry from another operation's log (4) | proof |
+| replacing (5a), truncating (5b), changing the id of (5c), altering an entry of (5d) or appending twice to (5e) the log inside a call | proof (the list equations) |
+| constructing an `Entry` (6a) or a `CryptoLog` (6b), or changing an entry (6c), from outside the crate; reading a seed (6d); making an `Rnd32` (6e); a key of the wrong role (6f) | compiler |
+| reaching `LOG_LIMIT` on verify (7a), on sign (7b), or checking it off by one (7c) | proof, and the capacity test on a build without proofs |
+| a wrapper that ignores the primitive's verdict (8a) or discards its signature (8b) | test (the reviewed bridge: both still prove) |
+
+## Claims
+
+Statuses as in CONVENTIONS.md. For each crypto row, **O1** (the right inputs and key), **O2**
+(the primitive's actual result decides) and **O3** (the primitive is correct) are as stated.
+
+| Claim | Status | Where |
+|---|---|---|
+| Every wrapper's log equation on every return path: the id is unchanged; below `LOG_LIMIT` the log gains exactly one entry at its end — (op, purpose, the key's public bytes, M built by `specs.msg` from the caller's inputs, the signature, ok) — with ok the verify result, or (s, true) for `Ok s` and ([], false) for a signing error other than `LogFull`, or (KeyGen, purpose, public, [], [], true); at `LOG_LIMIT` the log is unchanged and verify returns false, sign returns `Err LogFull` (exactly then), generate returns `None`. O1: **Proved** (messages built inside the wrapper; keys role-typed). O2 inside the wrapper: H-WRAP-*. O3: H-MLDSA-*. | Proved | `sig.rt` contracts; linked by `cli/demo` |
+| `accept`'s two-sided contract above: true exactly when its own log, with its recorded id, gained an ok Verify entry for exactly (pk, M, sig) during the call. O1: Proved (from the wrapper). O2 above the wrapper: **Proved**. O2 inside: H-WRAP-VERIFY. O3: H-MLDSA-VERIFY. | Proved | `consumer/src/lib.rt`, `consumer/proofs/Lib.antt` |
+| `new_log`: a fresh, empty log whose id is `ids.next`, which advances by one; at the last id it never returns | Proved | `sig.rt` |
+| One `LogIds` per process (`LogIds::take` gives it once) | Tested only | `protocol.py` (`takeids`); the contract cannot say "first call" |
+| `Operation::open` and `reopen`: a fresh, empty log with the next id, recorded | Proved | `consumer/src/lib.rt` |
+| `Entry`, `CryptoLog`, a role key's seed and `Rnd32` cannot be made, changed or read outside the crate | Tested only | the compiler's privacy rules; plants 6a–6e |
+| A key of one role cannot be passed to another role's wrapper (O1's key selection) | Tested only | the type checker; plant 6f |
+| The recorded ok is `is_ok()` of the wrapper's one `rattle_mldsa` call on the recorded key, M, `[]` and signature (H-WRAP-VERIFY); the returned and recorded signature is what `sign_from_seed` wrote with the key's own seed (H-WRAP-SIGN); a role key's public key is what `generate_key_pair` wrote for its seed (H-WRAP-KEYGEN) | Tested only | each wrapper's one `// H-WRAP-…` line; plants 8a, 8b; review **Open** (no independent review yet) |
+| ML-DSA-65 verification as FIPS 204 with ctx = empty, on the vectors used (H-MLDSA-VERIFY); sign-then-verify and key generation through the wrappers (H-MLDSA-SIGN, H-MLDSA-KEYGEN) | Tested only | `vectors.py`, `purposes.py` |
+| The record of a signature and the signature returned are the same bytes | Proved | `record_sign65`, `record_sign87`; plant 10 |
+| `specs.msg`: Jws = protected ‖ `.` ‖ payload; CsrSelf and CertIssue = the DER as given; TlsServerCv = 0x20 × 64 ‖ "TLS 1.3, server CertificateVerify" ‖ 0x00 ‖ TH (146 octets for TH of 48) | Proved (known answers, kernel evaluation) | `specs/Msg.antt`, `specs/Kats.antt` |
+| `jws_message`, `tls_cv_message` build exactly `specs.msg.*` | Proved | `sig.rt` |
+| `dns_name(b)` is `Some b` exactly when `specs.dns.Canonical b`, and `None` otherwise; `dns_name_from_wire(b)` the same for `b` with A–Z lowered; a `DnsName` holds only canonical bytes (its invariant) | Proved | `dns.rt` |
+| `specs.dns.Canonical` accepts `cat.test`, `example.test`, 63-octet labels and 253-octet names, and refuses upper case, `-` at a label's edge, `xn--`, one label, an all-digit last label (and an IPv4 literal), an empty label, the empty name, a trailing dot, `*`, `_`, a 64-octet label and 254 octets | Proved (known answers) | `specs/Kats.antt` |
+| The implementation agrees with an independent reading of §0 on random names | Tested only | `dns.py` |
+| `FixtureEntropy` is SHAKE-256(name ‖ counter as 8 bytes LE) and reproducible | Tested only | `keys.rt`; `vectors.py` (the same name gives the same key and signature) |
+| `OsEntropy` draws 32 bytes from getrandom, or fails closed | Tested only | `keys.rt`; `purposes.py`; A-ENT |
+| The driver never panics | Proved | `cli/src/main.rt` (`#![never_panics]`) |
+
+## What is not claimed
+
+- **ML-DSA's correctness and termination.** H-MLDSA-* are named hypotheses (rattle-mldsa's top
+  level has no functional contract, and its eight public functions are `#[partial]`); every
+  wrapper is therefore `#[partial]` too, and its contract holds only when it returns.
+- **The bridge.** That the recorded ok and signature are the primitive's is H-WRAP-*: one line
+  per wrapper, tested, not yet independently reviewed.
+- **Uniqueness of `LogIds` as a theorem.** It is a run-time fact (`TakeOnce`), not a contract.
+  `new_log` at the last of 2^64 ids never returns rather than repeat an id.
+- **Distinct public keys across roles.** A run-time check in I4's staged key-set invariants,
+  not here.
+- **Secrecy.** Seeds are unreadable outside the crate by the language's privacy, not erased
+  (A-KEY); no constant time.
+- **The entropy.** A-ENT for `OsEntropy`; `FixtureEntropy`'s output is public.
+- **DNS beyond phase 1.** No IDNA (A-labels are refused), no IP literals, one name per set.
+- **The demonstrator's purpose.** `accept` covers `CsrSelf`; the other purposes have the same
+  wrapper shape and equations, and are exercised by `purposes.py`, but no consumer contract is
+  proved over them here.
