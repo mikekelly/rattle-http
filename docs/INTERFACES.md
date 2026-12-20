@@ -1,398 +1,530 @@
 # Frozen interfaces I0–I5
 
-Frozen by Wave 0, 20 December 2026.
+**Frozen by Wave 0, 20 December 2026, revision 2.** Revised after Astra's Wave 0 review
+(REVIEWS.md, W0-R1). The main changes are listed below.
 
-- **What is frozen.** The semantic contracts and the ownership rules. A change goes through
-  [CONVENTIONS.md, "Changing a frozen document"](CONVENTIONS.md#changing-a-frozen-document).
-- **What is not.** Each lead chooses internal representations, proof tactics and exact Rattle
-  spellings. The sketches below are in Rattle syntax with `ensures` in AnTT-like notation. They
-  fix **what** a contract states, not how it is spelled. A lead may strengthen a contract
-  freely. Weakening one is a change to this document.
+- **The verdict records.** Verdicts are no longer `Seen` snapshots, which own nothing and can be
+  chosen by a proof by hand. Every cryptographic result is now an entry in a **runtime,
+  append-only `CryptoLog`**, and decisions are proved against that log.
+- **The issuance history.** It counts five things separately.
+- **Binding.** Requests, CSRs, policy decisions and reservations are bound to one operation by
+  carried values.
 
-The governing rule comes from Astra's review §2. A checked program can call the right function
-with valid arguments and still decide wrongly about its result. So every cryptographic boundary
-has three obligations, and every interface below says who discharges each:
+**What is frozen.** The semantic contracts and the ownership rules. A change goes through
+[CONVENTIONS.md, "Changing a frozen document"](CONVENTIONS.md#changing-a-frozen-document).
 
-| | Obligation | Default status |
+**What is not frozen.**
+
+- **Spellings and representations.** The sketches below are Rattle-like, with `ensures` in
+  AnTT-like notation. They fix **what** a contract states. Each lead chooses representations,
+  proof tactics and exact spellings.
+- **Contract strength.** A lead may strengthen a contract freely. Weakening one is a change to
+  this document.
+- **What a lead's plan must freeze.** Where a section says "frozen in the lead's plan", Wave 0
+  fixes the requirements and the lead freezes the detailed table as its first, Astra-reviewed
+  deliverable.
+
+Every cryptographic boundary has three obligations (Astra review §2):
+
+| | Obligation | How it is discharged |
 |---|---|---|
-| O1 | The right inputs are built and the right key is selected | **Proved** in the consumer |
-| O2 | The primitive's actual result decides the protocol decision | **Proved** above the I1 wrapper. **Reviewed and tested** inside the wrapper's one call, until the primitive has a functional contract. |
-| O3 | The primitive is mathematically correct | **Named hypothesis**, inherited from the crypto repository's README ([THEOREM.md, "Assumption ledger"](THEOREM.md#assumption-ledger)) |
+| O1 | The right inputs are built and the right key is selected | **Proved**: the I1 wrapper builds the message itself from structured inputs, and keys are role-typed |
+| O2 | The primitive's actual result decides the protocol decision | **Proved** from the wrapper's `CryptoLog` entry up to the decision. Inside the wrapper, the one call to `rattle_mldsa` is the **reviewed** bridge H-WRAP-* (THEOREM.md). |
+| O3 | The primitive is mathematically correct | **Named hypothesis** H-MLDSA-*, inherited from rattle-mldsa's README |
 
-A `verified: bool` handed to a proved state machine discharges none of these. A decision
-consumes a **verdict value** whose construction records what was checked.
+A `verified: bool`, or a ghost snapshot, handed to a proved state machine discharges none of
+these.
 
 ## Who provides and who consumes
 
-| Interface | Provider (workstream, crate) | Consumers |
+| Interface | Provider | Consumers |
 |---|---|---|
-| I0 shared types and I1 signatures | F creates `rattle_http_shared` in `rattle-http/shared/` at the start of Wave 1, exactly as specified here | A, B, C, D2, E (`DnsName` only), F |
-| I2 PKI | B, `rattle-pki` | A (`VerifiedCsr`, `PreparedCertificate`), D2 (`validate_server`), F (bootstrap, enrollment check) |
-| I3 engines | E (HTTP/1.1), D2 (TLS), F (the adapter) | F |
-| I4 ACME model | A, `rattle-cat/acme` | F (binding, dispatcher, evidence) |
-| I5 evidence | F, `rattle-cat/evidence` (schema v1 is in rattle-cat now) | every run, the acceptance harness and the final review |
-| D1 record and key-schedule contracts | D1, `rattle-tls` | D2 only. Internal to D. Its contract lives in rattle-tls's `docs/PLAN.md` and must satisfy [PROFILE.md](PROFILE.md#tls-13-both-handshakes-and-every-connection-in-a-run). |
+| I0 shared types and I1 signatures | F creates `rattle_http_shared` in `rattle-http/shared/` at the start of Wave 1. **Gate: the I1 demonstrator (below) passes before B, C or D2 implement against I1.** | A (types only), B, C, D2, E (`DnsName`), F |
+| I2 PKI | B, `rattle-pki` | A, D2 (`validate_server`), F (bootstrap, CSR building, enrollment checks) |
+| I3 engines | E (HTTP/1.1), D2 (TLS), F (adapter, health driver) | F |
+| I4 ACME model | A, `rattle-cat/acme` | F (binding, signer, dispatcher, evidence) |
+| I5 evidence | F, `rattle-cat` (schema v1 and the launcher exist now) | the harness and the final review |
+| D1 record and key schedule | D1, `rattle-tls` (`docs/PLAN.md`) | D2 only. It must satisfy PROFILE.md. |
+
+**Abstract types before providers land.** A and others use their own local abstract types
+for B's and C's results, with an explicit refinement obligation once the provider lands.
+`rattle_http_shared` holds no PKI, ACME, JOSE or TLS types, ever.
 
 ## 0. Shared types (`rattle_http_shared`)
 
-There is one small crate, because three things would otherwise be defined three times and
-drift: the DNS name type, the typed ML-DSA keys and verdicts, and the signed-message
-constructors. It is a Bazel module at `rattle-http/shared/`. Its specs are in AnTT and its code
-is a thin Rattle layer over `rattle_mldsa`. It holds nothing else. In particular it has no
-protocol logic and no ACME, X.509 or TLS types.
+One small crate holds the DNS name type, role-typed ML-DSA keys, the `CryptoLog` and the
+signed-message constructors. It is a Bazel module at `rattle-http/shared/`, with AnTT specs
+and a thin Rattle layer over `rattle_mldsa`.
 
 ```rust
 // rattle_http_shared::dns
-pub struct DnsName { bytes: Vec<u8>, ghost ok: { specs.dns.Canonical bytes } }
-pub fn dns_name(b: &[u8]) -> Option<DnsName>
-    ensures { result ≡ Some n ↔ specs.dns.Canonical b.now }   -- PROFILE.md "DNS names"
-    ensures { result ≡ Some n → n.bytes ≡ b.now }
-pub fn eq(a: &DnsName, b: &DnsName) -> bool   ensures { result ≡ eqb a.bytes b.bytes }
-pub struct DnsNameSet { names: Vec<DnsName>, ghost sorted_unique: { .. } }  // phase 1: length 1
+pub struct DnsName { bytes: Vec<u8>, ghost ok: { specs.dns.Canonical bytes } }   // invariant proved at construction
+pub fn dns_name(b: &[u8]) -> Option<DnsName>            // exact: Some iff Canonical b
+pub fn dns_name_from_wire(b: &[u8]) -> Option<DnsName>  // ASCII-lowercases A–Z first (RFC 9525 §6 comparison), then Canonical
+pub struct DnsNameSet { names: Vec<DnsName>, ghost sorted_unique: { .. } }   // phase 1: exactly one name
 ```
 
-`specs.dns.Canonical` is total on bytes. It holds for lower-case ASCII LDH, labels of 1 to 63
-octets, at least two labels and at most 253 octets, with no trailing dot and no `*`. The crate
-ships known-answer theorems for it, including `cat.test`, `example.test`, refusals of
-upper-case, empty labels and 64-octet labels, and the 253/254 boundary.
+**`specs.dns.Canonical b`** is total. It holds exactly when all of these are true:
+
+- b is lower-case ASCII letters, digits, `-` and `.`;
+- labels are 1 to 63 octets and do not begin or end with `-`;
+- no label begins with `xn--` (A-labels are refused in phase 1);
+- there are at least two labels, and the last label is not all digits (this excludes IP literals);
+- the total is at most 253 octets, with no trailing dot and no `*`.
+
+Signed bytes, CSRs and URLs keep their exact bytes. Identity comparison uses canonical forms.
+Known-answer theorems cover `cat.test`, `example.test` and each refusal.
 
 ```rust
-// rattle_http_shared::keys. Exact lengths are in the types, and fields are private.
+// rattle_http_shared::keys. Exact lengths are in the types, fields are private, and nothing is Clone.
 pub struct Public65([u8; 1952]);  pub struct Public87([u8; 2592]);
 pub struct Sig65([u8; 3309]);     pub struct Sig87([u8; 4627]);
-pub struct AccountKey { seed: [u8; 32], public: Public65 }   // ML-DSA-65, JWS only
-pub struct LeafKey    { seed: [u8; 32], public: Public65 }   // ML-DSA-65, CSR + TLS CV only
-pub struct IssuerKey  { seed: [u8; 32], public: Public87 }   // ML-DSA-87, TBS only (root, intermediate)
-pub fn account_key(seed: Seed32) -> AccountKey   // and leaf_key, issuer_key. Public = KeyGen_internal(seed).
-pub struct Seed32([u8; 32]);  pub struct Rnd32([u8; 32]);    // only `entropy` (below) makes these in live code
+pub struct AccountKey { seed: [u8; 32], public: Public65 }   // JWS only
+pub struct TlsLeafKey { seed: [u8; 32], public: Public65 }   // CSR self-signature and TLS CertificateVerify only
+pub struct RootKey    { seed: [u8; 32], public: Public87 }   // root self-signature and intermediate TBS only
+pub struct IntermediateKey { seed: [u8; 32], public: Public87 }  // leaf TBS only
+pub fn generate_account(log: &mut CryptoLog, e: &mut impl Entropy) -> Option<AccountKey>  // and the other three
+pub struct Rnd32([u8; 32]);    // made only by `Entropy`
 ```
 
-**Roles are types.** A role key can be passed only to its own purpose's functions. So "the JWS
-was signed with the leaf key" does not type-check, and O1's key selection holds by typing.
-Runtime inequality of public keys across roles is still checked where it matters: at bootstrap,
-and in `verify_csr` (I2).
+**Role checks.**
 
-## I1. Role-specific signing and verification
+- A role key can be passed only to its own purpose's functions, so O1's key selection is by
+  typing.
+- Distinctness of public keys across roles is a runtime check. The **staged key-set invariants**
+  are in I4.
 
-There is one function per purpose. Each builds the signed message itself from structured inputs,
-so no caller can hand arbitrary bytes to a purpose. `Purpose` never adds bytes to the message.
-The FIPS 204 context is always empty (RFC 9881 §3, RFC 9964, draft-ietf-tls-mldsa-06 §3.2).
-
-| Purpose | Key | Message M (the input to ML-DSA.Sign/Verify, ctx = empty) |
-|---|---|---|
-| `Jws` | `AccountKey` / `Public65` | ASCII(original `protected`) ‖ `.` ‖ ASCII(original `payload`), as received (RFC 7515 §5.2) |
-| `CsrSelf` | `LeafKey` / `Public65` | the original DER of `CertificationRequestInfo` |
-| `CertIssue` | `IssuerKey` / `Public87` | the original DER of `TBSCertificate` |
-| `TlsServerCv` | `LeafKey` / `Public65` | 0x20 × 64 ‖ "TLS 1.3, server CertificateVerify" ‖ 0x00 ‖ TH, where TH is the 48-byte SHA-384 transcript hash through Certificate (RFC 9846 §4.5.3) |
+## I1. Signing and verification through a `CryptoLog`
 
 ```rust
 // rattle_http_shared::sig
-pub struct Signature65 { bytes: Sig65, at: Seen<SignRecord> }   // Seen: a zero-size snapshot (Rattle REFERENCE)
-pub struct Verdict65  { valid: bool, at: Seen<VerifyRecord> }   // and Signature87, Verdict87
-// SignRecord   = (purpose, public key, message M, rnd)
-// VerifyRecord = (purpose, public key, message M, signature)
-
-pub fn sign_tls_cv(k: &LeafKey, th: &[u8; 48], rnd: Rnd32) -> Result<Signature65, SignError>
-    ensures { result ≡ Ok s → s.at ≡ (TlsServerCv, k.public, specs.msg.tls_cv th.now, rnd) }
-pub fn verify_tls_cv(pk: &Public65, th: &[u8; 48], sig: &Sig65) -> Verdict65
-    ensures { result.at ≡ (TlsServerCv, pk.now, specs.msg.tls_cv th.now, sig.now) }
-// The same shape for sign_jws / verify_jws (AccountKey, signing input),
-// sign_csr / verify_csr_sig (LeafKey, CRI span) and sign_tbs / verify_tbs (IssuerKey, TBS span).
-pub enum SignError { InvalidSigningKey, RejectionSampling }   // ContextTooLong is proved unreachable
+pub struct CryptoLog { entries: Vec<Entry> }       // private fields: only this crate appends
+pub struct Entry { op: Op /* KeyGen | Sign | Verify */, purpose: Purpose, public: PublicKey /* 65 or 87 */,
+                   message: Vec<u8>, signature: Vec<u8>, ok: bool }
+pub const LOG_LIMIT: usize = 4096;                 // a full log makes every wrapper fail closed (ok = false)
 ```
 
-**O1 in the wrapper (proved).** The `at` record equals the purpose's message built from the
-caller's inputs, with the caller's key. `specs.msg.*` are AnTT functions with known-answer
-theorems, among them RFC 9846's CertificateVerify construction and RFC 7515's signing input.
+**Why a runtime log.** A `Seen` owns nothing, and a proof by hand in any crate can pick what it
+saw (Rattle THREAT_MODEL_DETAILS). An `Entry` is a runtime value. Only the wrapper functions'
+code can create one, so no proof can fabricate it. Its cost is memory: at most 4,096 entries,
+each holding the message and signature. That is acceptable for a test CA, and it is bounded.
 
-**O2 in the wrapper (reviewed and tested).**
-
-- The wrapper sets `valid` from `rattle_mldsa::ml_dsa_6x::verify(pk, M, [], sig)` returning `Ok`, and returns the signature bytes that `sign_from_seed` wrote. It is one call and one comparison per wrapper.
-- A test planted in each wrapper, ignoring the primitive's result, must be caught by the wrapper tests: the Wycheproof and ACVP verification vectors, rejected.
-- When rattle-mldsa gains functional contracts for `verify` and `sign`, these become proved `ensures` (`valid ≡ specs.fips204.verify …`). No consumer changes.
-
-**O2 in consumers (proved).** Every accepting decision downstream is proved to require a verdict
-`v` with `v.valid ≡ true`. Its `v.at` must equal the purpose, key and message that the decision
-is about: the resolved account key and the received signing input, or the peer leaf key and this
-connection's transcript hash. The mandatory planted bug for every consumer is to replace
-`v.valid` by `true`, or to check a verdict computed over a different message. The proof must
-refuse both.
-
-**O3 (hypothesis).**
-
-- **H-MLDSA-VERIFY:** `rattle_mldsa`'s `verify` returns `Ok` exactly when FIPS 204 ML-DSA.Verify (Algorithm 3) accepts with M′ = 0 ‖ 0 ‖ M.
-- **H-MLDSA-SIGN:** the bytes that `sign_from_seed` writes are ML-DSA.Sign (Algorithm 2) of that M′ under the key that KeyGen_internal(seed) gives, with `rnd`.
-- Both are tested only, per rattle-mldsa's README: ACVP, Wycheproof and OpenSSL 3.5. Neither appears as a Rattle axiom. Both are named in the claims tables and in THEOREM.md.
-
-**Entropy and time.** These are not I1, but every I1 caller depends on them, so they are fixed here.
+| Purpose | Key | Message M (ML-DSA input, ctx = empty) |
+|---|---|---|
+| `Jws` | `AccountKey` / `Public65` | ASCII(original `protected`) ‖ `.` ‖ ASCII(original `payload`), as received (RFC 7515 §5.2) |
+| `CsrSelf` | `TlsLeafKey` / `Public65` | the original DER of `CertificationRequestInfo` |
+| `CertIssue` | `RootKey` or `IntermediateKey` / `Public87` | the original DER of `TBSCertificate` |
+| `TlsServerCv` | `TlsLeafKey` / `Public65` | 0x20 × 64 ‖ "TLS 1.3, server CertificateVerify" ‖ 0x00 ‖ TH, where TH is the SHA-384 of the transcript through Certificate (RFC 9846 §4.5.2) |
 
 ```rust
-// rattle_http_shared::env
-pub trait Entropy { fn seed(&mut self) -> Seed32; fn rnd(&mut self) -> Rnd32; fn fill(&mut self, out: &mut [u8]); }
-pub struct OsEntropy;        // getrandom(2). Live runs only. Assumption A-ENT.
-pub struct FixtureEntropy;   // SHAKE-256 of a named seed. Fixtures only. Its use is recorded in the evidence (`run.fixture`).
-pub struct UnixTime(u64);    // seconds. OsClock is assumption A-CLK. FixedClock is fixtures only.
+pub fn verify_tls_cv(log: &mut CryptoLog, pk: &Public65, th: &[u8; 48], sig: &Sig65) -> bool
+  ensures { log.new ≡ log.old ++ [Entry(Verify, TlsServerCv, pk.now, specs.msg.tls_cv th.now, sig.now, result)]
+            ⊎ (length log.old ≥ LOG_LIMIT × log.new ≡ log.old × result ≡ false) }
+pub fn sign_tls_cv(log: &mut CryptoLog, k: &TlsLeafKey, th: &[u8; 48], rnd: Rnd32) -> Result<Sig65, SignError>
+  ensures { result ≡ Ok s  → log.new ≡ log.old ++ [Entry(Sign, TlsServerCv, k.public, specs.msg.tls_cv th.now, s, true)] }
+  ensures { result ≡ Err _ → no entry has ok ≡ true for this call }
+// Same shape: sign_jws / verify_jws, sign_csr / verify_csr_sig, sign_tbs_root / sign_tbs_intermediate / verify_tbs.
+pub enum SignError { InvalidSigningKey, RejectionSampling, ContextTooLong /* not proved unreachable */, LogFull }
 ```
+
+**O1 (proved).** The entry holds the purpose's message as built by `specs.msg.*` from the
+caller's inputs, and the caller's key. `specs.msg.*` have known-answer theorems.
+
+**O2 above the wrapper (proved).** Each accepting decision is proved to imply a log entry with
+`ok ≡ true` whose purpose, key, message and signature are the ones the decision is about. The
+entry must also have been appended during the current connection or operation: its index is at
+least the log length recorded at the operation's start.
+
+**O2 inside the wrapper (reviewed bridge).** H-WRAP-VERIFY, H-WRAP-SIGN and H-WRAP-KEYGEN
+(THEOREM.md):
+
+- the recorded `ok` is `is_ok()` of the one call to `rattle_mldsa` in the wrapper body, on exactly the recorded key, message, empty context and signature;
+- the returned signature is the bytes that call wrote.
+
+**O3.** H-MLDSA-* name FIPS 204 ML-DSA.Sign, Verify and KeyGen on the *original* message M
+with ctx = empty. Algorithms 2 and 3 form M′ = 0 ‖ 0 ‖ M internally, once. These hold **only
+for calls that return**: termination of `sign`, `verify` and key generation is not proved
+(rattle-mldsa marks all eight public functions `#[partial]`).
+
+**The I1 demonstrator** is F's Wave-1 gate. A proved Rattle program links the shared crate and
+a consumer `accept(log, pk, M, sig) -> bool`. Its contract is "true ⇒ an `ok` Verify entry for
+exactly (pk, M, sig) appended by this call". The checker, or the compiler, must refuse each of
+these:
+
+- (a) `return true`;
+- (b) checking an entry for a different message;
+- (c) constructing or pushing an `Entry` from outside the crate.
+
+If (c) cannot be enforced, F switches to an owned ghost resource (`std::algebra`) with the same
+contract. The switch is recorded in REVIEWS.md.
+
+**Entropy and time.**
+
+- `OsEntropy` (getrandom) is used for live runs and is assumption A-ENT.
+- `FixtureEntropy` (SHAKE-256 of a public, named seed) is for fixtures only, declared in `run.fixture`.
+- `UnixTime(u64)` comes from `OsClock` (A-CLK) or `FixedClock` (fixtures only).
+- The time used by a transition is sampled once, at its start, by F, and passed in.
 
 ## I2. PKI (provider B)
 
-There are three distinct contracts: CSR verification, certificate preparation and assembly, and
-path validation. Each result type's constructor is private to `rattle-pki`. Each is proved
-against B's twins: the DER and X.509 subset model, the CSR profile model and the path profile
-model in PROFILE.md.
+There are four contracts: CSR building and verification, certificate preparation and assembly,
+path validation, and enrollment checks.
+
+- **Construction.** Result types have private constructors. Each carries **runtime** copies of
+  what it was built from (DER bytes, keys, log indices) and ghost *invariant* fields, which are
+  proved at construction.
+- **Twins.** B's twins are the DER subset, the X.509, CSR and path profile models of
+  PROFILE.md, and `encode_tbs`.
+- **Encoding.** B freezes in its plan the exact DER of the TBS encoder: field order, extension
+  order, SKI derivation (the leftmost 160 bits of SHA-384 of the subjectPublicKey BIT STRING value, RFC 7093 §2, so B needs no SHA-256), and the
+  CSR attribute encoding (`[0]` IMPLICIT SET OF, extensionRequest).
+- **Lemmas.** B owns the decoding and encoding lemmas: `decode_cert (encode_cert t a s) ≡ (t, a, s)`,
+  injectivity of `encode_tbs` on every field, and exact spans.
 
 ```rust
-pub struct VerifiedCsr {
-    public: Public65, names: DnsNameSet, der_sha256: [u8; 32],
-    at: Seen<(List u8 /*csr der*/, Verdict65 /*self-signature*/)>,
-}
-pub fn verify_csr(der: &[u8], order_names: &DnsNameSet,
-                  prohibited: &KeySet /* every known account key, every issuer key */)
+pub fn build_csr(log: &mut CryptoLog, k: &TlsLeafKey, names: &DnsNameSet, rnd: Rnd32) -> Result<Vec<u8>, IssueError>
+  ensures { result ≡ Ok d → specs.csr.Accepts d × specs.csr.spki_key d ≡ k.public × specs.csr.names d ≡ names.now }
+
+pub struct VerifiedCsr { der: Vec<u8>, public: Public65, names: DnsNameSet, sig_entry: usize,
+                         ghost ok: { specs.csr.Accepts der × public ≡ specs.csr.spki_key der × names ≡ specs.csr.names der } }
+pub fn verify_csr(log: &mut CryptoLog, der: &[u8], order_names: &DnsNameSet, prohibited: &KeySet)
     -> Result<VerifiedCsr, CsrError>
-  ensures { result ≡ Ok c →
-      specs.csr.Accepts der.now                                  -- exact DER, whole input, PROFILE.md CSR rules
-    × c.public ≡ specs.csr.spki_key der.now
-    × c.names  ≡ order_names.now                                 -- set equality, exact bytes
-    × c.at.1.valid ≡ true × c.at.1.at ≡ (CsrSelf, c.public, specs.csr.cri_span der.now, specs.csr.sig der.now)
-    × c.public ∉ prohibited.now }                                -- RFC 8555 §11.1
-  ensures { specs.csr.Accepts der.now × names match × key allowed × verdict valid → result is Ok }  -- completeness on the profile
+  ensures { result ≡ Ok c → c.der ≡ der.now × c.names ≡ order_names.now × c.public ∉ prohibited.now
+            × log.new[c.sig_entry] ≡ Entry(Verify, CsrSelf, c.public, specs.csr.cri_span der.now, specs.csr.sig der.now, true) }
+  ensures { completeness: an Accepts CSR with matching names, an allowed key and a valid signature → Ok }
 ```
 
-`CsrError` distinguishes `Malformed`, `UnsupportedProfile`, `NameMismatch`, `KeyProhibited` and
-`BadSignature`. ACME maps all five to `badCSR`, and the evidence records which one.
+`prohibited` is every public key that C knows: all account keys, both issuer keys, and the
+`cat.test` TLS leaf key. `CsrError` is one of `Malformed`, `UnsupportedProfile`,
+`NameMismatch`, `KeyProhibited` or `BadSignature`. Every kind is reported as `badCSR`, and the
+evidence records which.
 
 ```rust
-pub struct PreparedCertificate { tbs: Vec<u8>, serial: Serial, at: Seen<TbsModel> }
-pub fn prepare_issue(csr: &VerifiedCsr, issuer: &IssuerInfo /* name, key id, notAfter */,
-                     serial: Serial, validity: Validity, profile: &LeafProfile)
-    -> Result<PreparedCertificate, IssueError>
-  ensures { result ≡ Ok p → p.tbs ≡ specs.x509.encode_tbs (specs.x509.leaf_model profile issuer serial validity csr.public csr.names)
-                          × specs.x509.cert_len87 (length p.tbs) ≤ 8,192 }   -- DER limit (tbs + 13 + 4,632 + header), decided before signing
-
-pub struct IssuedCertificate { der: Vec<u8>, at: Seen<(PreparedCertificate, Signature87)> }
-pub fn assemble(p: PreparedCertificate, s: Signature87) -> Result<IssuedCertificate, IssueError>
-  requires { s.at.message ≡ p.tbs × s.at.purpose ≡ CertIssue }        -- O1 at the assembly seam
-  ensures  { result ≡ Ok c → c.der ≡ specs.x509.encode_cert p.tbs alg87 s.bytes }
+pub struct PreparedCertificate { tbs: Vec<u8>, issuer: IssuerId, serial: Serial, subject_public: PublicKey,
+                                 ghost ok: { tbs ≡ specs.x509.encode_tbs (model …) } }
+pub fn prepare_root(pub87: &Public87, run_id, serial: SerialAlloc, now) -> PreparedCertificate
+pub fn prepare_intermediate(root: &IssuerInfo, pub87: &Public87, run_id, serial: SerialAlloc, now) -> PreparedCertificate
+pub fn prepare_leaf(csr: &VerifiedCsr, issuer: &IssuerInfo /* name, SKI, notAfter, IssuerId */, serial: SerialAlloc,
+                    now: UnixTime, profile: &ApprovedLeafProfile) -> Result<PreparedCertificate, IssueError>
+  ensures { result ≡ Ok p → p.tbs ≡ specs.x509.encode_tbs (specs.x509.leaf_model issuer serial
+                 (now − 60, min (now + 86400) issuer.not_after) csr.public csr.names)
+            × p.serial ≡ serial.value × p.issuer ≡ issuer.id × specs.x509.cert_len87 (length p.tbs) ≤ 8192 }
+  ensures { now + 86400 ≤ issuer.not_after is not required, but notBefore < notAfter is: else Err }
+pub struct IssuedCertificate { der: Vec<u8>, prepared: PreparedCertificate, sig_entry: usize }
+pub fn assemble(log: &CryptoLog, p: PreparedCertificate, sig: &Sig87, sig_entry: usize, issuer: &IssuerInfo)
+    -> Result<IssuedCertificate, IssueError>
+  requires { log[sig_entry] ≡ Entry(Sign, CertIssue, issuer.public, p.tbs, sig.now, true) × p.issuer ≡ issuer.id }
+  ensures  { result ≡ Ok c → c.der ≡ specs.x509.encode_cert p.tbs alg87 sig.now }
 ```
 
-The leaf's extensions come from `LeafProfile` alone, and the model has no input from which a CSR
-could add one. Root, intermediate and the `cat.test` bootstrap leaf come from
-`bootstrap(entropy, clock) -> CaMaterial`. That function uses the same `prepare_issue` and
-`assemble`, with root and intermediate profiles, and allocates serials from the same per-issuer
-counters that A's model uses ([I4](#i4-acme-model)).
+`SerialAlloc` is a linear token from the issuer's serial counter, and it is consumed. There is
+one counter per issuer, shared by bootstrap and ACME issuance (H2). `bootstrap` uses
+`prepare_root`, `prepare_intermediate` and `prepare_leaf` for the `cat.test` leaf, through a
+CSR built by `build_csr`.
 
 ```rust
-pub struct ValidatedPeer {
-    leaf_public: Public65, identity: DnsName, leaf_der: Vec<u8>, intermediate_der: Vec<u8>,
-    anchor: AnchorId /* SHA-256 of the root SPKI */, not_before: UnixTime, not_after: UnixTime,
-    at: Seen<(Verdict87 /*intermediate by anchor*/, Verdict87 /*leaf by intermediate*/)>,
-}
-pub fn validate_server(anchor: &TrustAnchor, chain: &[&[u8]], expected: &DnsName, now: UnixTime)
+pub struct ValidatedPeer { leaf_der: Vec<u8>, intermediate_der: Vec<u8>, leaf_public: Public65, identity: DnsName,
+                           anchor: [u8; 48] /* SHA-384 of root SPKI */, leaf_validity: (UnixTime, UnixTime),
+                           entries: (usize, usize), ghost ok: { … all of the below … } }
+pub fn validate_server(log: &mut CryptoLog, anchor: &TrustAnchor, chain: &[&[u8]], expected: &DnsName, now: UnixTime)
     -> Result<ValidatedPeer, ValidationError>
   ensures { result ≡ Ok p →
-      specs.path.Valid anchor.now chain.now expected.now now        -- PROFILE.md path rules, exactly two certs
-    × p.leaf_der ≡ chain[0] × p.leaf_public ≡ specs.x509.spki_key65 chain[0] × p.identity ≡ expected.now
-    × p.at.0.valid ≡ true × p.at.0.at ≡ (CertIssue, anchor.key, specs.x509.tbs_span chain[1], specs.x509.sig chain[1])
-    × p.at.1.valid ≡ true × p.at.1.at ≡ (CertIssue, specs.x509.spki_key87 chain[1], specs.x509.tbs_span chain[0], specs.x509.sig chain[0]) }
-
-pub fn check_enrolled(p: &ValidatedPeer, generated: &Public65) -> Result<EnrolledCredential, EnrollError>
-  ensures { result ≡ Ok e → p.leaf_public ≡ generated.now × e.peer ≡ p.now }
+      specs.path.Valid anchor.now chain.now expected.now now
+    × length chain ≡ 2 × p.leaf_der ≡ chain[0] × p.intermediate_der ≡ chain[1]
+    × p.leaf_public ≡ specs.x509.spki_key65 chain[0] × p.identity ≡ expected.now
+    × p.anchor ≡ sha384 (anchor.spki) × p.leaf_validity ≡ specs.x509.validity chain[0]
+    × log.new[p.entries.0] ≡ Entry(Verify, CertIssue, anchor.key, tbs_span chain[1], sig chain[1], true)
+    × log.new[p.entries.1] ≡ Entry(Verify, CertIssue, spki_key87 chain[1], tbs_span chain[0], sig chain[0], true) }
+  ensures { completeness: for every chain from prepare_leaf and prepare_intermediate + assemble under the anchor's
+            root, with now inside both validities and expected among the leaf names → Ok, given the log's
+            Verify entries are ok (the issuance-to-validation round trip) }
+pub fn check_enrolled(p: &ValidatedPeer, expected_der: &[u8], expected_public: &Public65) -> bool
+  ensures { result ≡ true ↔ p.leaf_der ≡ expected_der.now × p.leaf_public ≡ expected_public.now }
 ```
 
-The parsers must preserve signed spans. `tbs_span` and `cri_span` are proved to be the exact
-original byte ranges that the decoded fields came from. Decoding and re-encoding never stands in
-for them.
+**`specs.path.Valid`** fixes the following. The anchor is provisioned by name and key.
+
+- **Shape.** Exactly [leaf, intermediate]. Both are v3, and there are no duplicate extension OIDs.
+- **Extensions.** Each certificate has **exactly** the extension set in PROFILE.md's table for
+  its role, with the stated criticality and bit values. Anything else is refused, critical or
+  not: the validator implements no extension that it does not require.
+- **Intermediate.** cA TRUE, pathLen 0, keyUsage exactly keyCertSign and cRLSign.
+- **Leaf.** cA FALSE, keyUsage exactly digitalSignature, EKU containing serverAuth.
+- **Linkage.** AKI of the leaf equals SKI of the intermediate. The intermediate's issuer is
+  byte-equal to the anchor subject, and the leaf's issuer is byte-equal to the intermediate's
+  subject.
+- **Subject and identity.** The leaf subject is empty and the SAN is critical with **exactly
+  one** dNSName, equal to `expected` after `dns_name_from_wire`.
+- **Algorithms.** Exact algorithm identifiers.
+- **Time.** `now` is inside both validities, inclusive.
+- **No revocation.** This is a private PKI, a declared deviation.
 
 ## I3. Sans-IO engines (providers E and D2, adapter F)
 
-Neither engine owns a socket, a clock or an entropy source. Each is a state machine.
-
-```rust
-pub fn step(&mut self, ev: Event) -> Step   // Step { consumed: usize, actions: Actions }
-```
+`step(&mut self, ev: Event) -> Step { consumed, actions }`. No engine owns a socket, a clock or
+entropy.
 
 **Buffer ownership (both engines).**
 
-- **Input.** The adapter owns the input buffer. `Input(buf)` always presents the whole unconsumed input: the previous unconsumed suffix, unchanged, followed by any new bytes. This is a precondition, held in a `Seen` snapshot.
-- **Consumption.** The engine reports `consumed ≤ len(buf)`. The adapter drops exactly that prefix. The engine may keep a scan cursor into the unconsumed suffix, so that it never rescans, but it keeps no copy of input bytes beyond its bounded message state.
-- **Suffix preservation.** This is proved. Bytes after the end of the current message are never consumed by it.
-- **Output.** The engine owns a bounded output queue. `Write(n)` asks the adapter to write the queue's first n bytes, which the adapter reads through `pending_output()`. `WriteCompleted(k)` with `k ≤ n` acknowledges and drops k bytes. Bytes count as delivered to the transport only when acknowledged, and no stronger I/O claim is made.
-- **Terminal states.** `Closed` (clean) and `Failed(e)` are absorbing. After either, `step` returns no actions except draining queued output, which includes a fatal alert for TLS.
+- **Input.** The adapter owns input. `Input(buf)` always presents the whole unconsumed input:
+  the previous unconsumed suffix unchanged, then new bytes. This is a precondition stated
+  against the engine's runtime record of the length that it has already scanned.
+- **Consumption and suffix.** The engine reports `consumed`, keeps no input copies beyond its
+  bounded message state, and never consumes bytes after the end of the current message.
+- **Output.** The engine owns a bounded output queue. `Write(n)` exposes the queue's first n
+  bytes, and `WriteCompleted(k)` with k ≤ n drops k of them.
+- **Terminal states.** `Closed` and `Failed(e)` are absorbing. After `Failed`, only an
+  already-queued fatal alert (TLS) or a bounded error response (HTTP, below) may still be
+  drained. Queued **application data is discarded** on failure.
 
-**HTTP/1.1 engine (E).** Separate client and server roles share one framing twin.
+**HTTP/1.1 engine (E).** The client and server roles share one framing twin.
+
+- **Server.**
+  - `Request(id, r)` is emitted only if `specs.http1.parse_request buf ≡ Complete(r, consumed)`.
+  - Invalid or unsupported input moves the engine to `Failed` *after* queueing the twin's
+    bounded error response, `specs.http1.error_response e`: 400, 413, 414, 431 or 501. No
+    request is dispatched.
+  - The serializer satisfies `specs.http1.parse_response m (serialize_response resp) ≡ Complete(resp, |bytes|)`.
+- **Client.**
+  - `serialize_request(req)` satisfies `specs.http1.parse_request (serialize_request req) ≡ Complete(req, |bytes|)`.
+  - `Response(id, resp)` is emitted only if
+    `specs.http1.parse_response method_of(id) buf ≡ Complete(resp, consumed)`.
+  - There is one outstanding request.
+  - 1xx interim responses are refused in phase 1, as a declared deviation.
+  - A body-bearing response without Content-Length is refused, never read as close-delimited.
+- **Partitions.** For every partition of a byte string into `Input` events, the sequence of
+  **non-`NeedInput`** actions, the final cumulative consumption and the final state's observable
+  projection equal those of one `Input` of the whole string. EOF outcomes are compared
+  separately.
+
+**TLS 1.3 engine (D2).**
 
 ```rust
-enum HttpEvent<'a> { Input(&'a [u8]), Eof, WriteCompleted(usize),
-                     SubmitRequest(Request) /*client*/, SubmitResponse(ReqId, Response) /*server*/ }
-enum HttpAction    { NeedInput, Write(usize), Request(ReqId, Request) /*server: one complete accepted request*/,
-                     Response(ReqId, Response) /*client: complete, associated*/, Close, Fail(HttpError) }
+enum TlsEvent<'a>  { NetInput(&'a [u8]), NetEof, NetWriteCompleted(usize), AppSend(&'a [u8]), AppClose }
+enum TlsAction     { NeedInput, NetWrite(usize), HandshakeComplete(HandshakeFacts), AppData(Vec<u8>),
+                     AppEof { close_notify: bool }, Close, Fail(Alert) }
+pub struct ClientEntropy { random: [u8; 32], mlkem_seed: [u8; 64], x25519: [u8; 32] }               // rattle_x25519mlkem768::client_share
+pub struct ServerEntropy { random: [u8; 32], mlkem_m: [u8; 32], x25519: [u8; 32], cv_rnd: Rnd32 }   // ::server_respond, sign_tls_cv
 ```
 
-- **Server.** `Request` is emitted only when the consumed bytes are exactly one message that the twin accepts: `specs.http1.parse_request buf ≡ Complete(req, consumed)`. Incomplete input gives `NeedInput`, and invalid input gives `Fail` with the twin's error, so there is no dispatch.
-  - Every `Request(id, _)` receives exactly one `SubmitResponse(id, _)`. The engine serializes it with `Connection: close` and then closes.
-- **Client.** One outstanding request. The engine records its method, and response framing follows RFC 9112 §6.3 for that method (HEAD, 204 and 304 have no body). `Response` is emitted only on complete framing, and `Eof` before that gives `Fail(Truncated)`.
-- **Partitions.** For every partition of a byte string into `Input` events, the decisions, the message, the consumed lengths and the unconsumed suffix equal those of one `Input` of the whole string. This is the I3 fragmentation theorem, owed by E.
+Each entropy value is consumed once, by move. `HandshakeFacts` has a private constructor. It
+holds the role, version, suite, group, CertificateVerify scheme, certificate signature scheme
+(from `ValidatedPeer`), ALPN and SNI, all as received or sent in this handshake's messages,
+plus the client's `ValidatedPeer` and the log index of the CertificateVerify entry.
 
-**TLS 1.3 engine (D2).** Client and server roles.
+**The client contract.**
 
-```rust
-enum TlsEvent<'a> { NetInput(&'a [u8]), NetEof, NetWriteCompleted(usize), AppSend(&'a [u8]), AppClose }
-enum TlsAction    { NeedInput, NetWrite(usize), HandshakeComplete(HandshakeFacts),
-                    AppData(Vec<u8>), AppEof { close_notify: bool }, Close, Fail(Alert) }
-pub fn client(cfg: ClientConfig /* anchor, expected: DnsName, now */, ent: HandshakeEntropy) -> TlsClient
-pub fn server(cfg: ServerConfig /* name: DnsName, chain: [leaf, intermediate], key: LeafKey */, ent: HandshakeEntropy) -> TlsServer
-pub struct HandshakeEntropy { random: [u8; 32], kem_seed: [u8; 64], x25519: [u8; 32], cv_rnd: Rnd32 }  // used once
-```
+1. **`HandshakeComplete(f)`** is emitted only when all of the following hold:
+   - (a) ServerHello and EncryptedExtensions carry exactly the profile's values.
+   - (b) `f.peer` is `validate_server(log, cfg.anchor, chain, cfg.expected, cfg.now)`'s `Ok`, on the chain received in this connection.
+   - (c) The log has an entry `Entry(Verify, TlsServerCv, f.peer.leaf_public, tls_cv(TH_cert), sig_cv, true)`. It was appended in this connection. `TH_cert` is the SHA-384 of this connection's transcript through Certificate, `sig_cv` is the received signature, and the received scheme is 0x0905.
+   - (d) The received server `verify_data` equals `HMAC-SHA-384(finished_key, TH_cv)`, compared in full. Here `finished_key = HKDF-Expand-Label(server_handshake_traffic_secret, "finished", "", 48)` and `TH_cv` runs through the server's CertificateVerify (RFC 9846 §4.5.3, D1's `verify_finished`).
+2. **The client Finished** is `HMAC-SHA-384(client finished_key, TH_sfin)`, with `TH_sfin` through the server Finished.
+3. **Application data.** The concatenation of all `AppData` payloads, in order, equals the concatenation of the application_data plaintexts opened under the server application traffic key. That key derives (D1) from this transcript through server Finished and the 64-byte secret that `client_finish` returned for this connection's share. There is no omission, duplication or reordering, and nothing arrives before `HandshakeComplete`.
+4. **Sending.** `AppSend` bytes are sealed in order under the client application key, only after the client Finished is queued.
 
-`HandshakeFacts` has a private constructor. It holds the role, version 0x0304, suite 0x1302,
-group 0x11EC, CertificateVerify scheme 0x0905, certificate signature scheme 0x0906, ALPN
-`http/1.1`, SNI, a `Seen` of the transcript hash, and, on the client, the `ValidatedPeer`. Every
-field is taken from the handshake's actual messages, never from configuration.
+**The server contract** mirrors this:
 
-The client's contract has four parts:
+- Its CertificateVerify carries `s` from `sign_tls_cv(log, cfg.key, TH_cert)`.
+- Its Finished uses the server `finished_key` over `TH_cv`.
+- It emits no `AppData` before the client Finished verifies, using the client `finished_key` over `TH_sfin`.
 
-1. `HandshakeComplete(f)` is emitted only after all of the following hold:
-   - (a) ServerHello's parameters are the profile's.
-   - (b) `f.peer` is `validate_server(cfg.anchor, received chain, cfg.expected, cfg.now)`'s `Ok`.
-   - (c) There is a `Verdict65` `v` with `v.valid ≡ true` and `v.at ≡ (TlsServerCv, f.peer.leaf_public, tls_cv(TH_cert))`, where `TH_cert` is the SHA-384 of this connection's transcript through Certificate.
-   - (d) The server Finished equals HMAC-SHA-384 under the server handshake traffic secret over `TH_cv`, compared in full.
-2. Every `AppData(b)` comes after `HandshakeComplete`, and `b` is the plaintext of records opened under the server application traffic key derived (D1) from this transcript and the shared secret that `rattle_x25519mlkem768` returned for this connection's share.
-3. No `AppSend` byte is sealed before the client Finished is queued.
-4. Any failure is `Fail(alert)` and is absorbing.
+**The detailed acceptance matrix is frozen in D2's plan.** It must cover:
 
-The server's contract is the mirror image: it never accepts application data before the
-client's Finished verifies. Its CertificateVerify uses `sign_tls_cv(cfg.key, TH_cert)`, and
-the signature bytes it sends are `s.bytes` of that `Signature65`.
+- unknown parameters and extensions, which are ignored;
+- duplicate extensions and placement (`illegal_parameter`);
+- unsolicited server extensions (`unsupported_extension`);
+- session-ID echo, legacy compression, empty versus absent `key_share`, and wrong share lengths;
+- the hybrid library's distinct outcomes and alerts (`rattle_x25519mlkem768::alert`);
+- record boundaries at key changes, and no interleaving inside a fragmented handshake message;
+- an alert length of exactly 2 bytes;
+- directional `close_notify` against transport EOF, `user_canceled`, and immediate fatal closure.
 
-**The HTTPS adapter (F).**
+**The HTTPS adapter and the health driver (F).**
 
-- **What it does.** It composes `TlsAction::AppData` into `HttpEvent::Input`, and HTTP output into `TlsEvent::AppSend`. It moves `NetWrite` and `NetInput` to and from a loopback socket.
-- **Proof obligation.** The HTTP engine's input is exactly the concatenation of `AppData` in order, and it receives nothing before `HandshakeComplete`.
-- **What stays unproved.** Socket delivery is assumption A-TRANS. Rattle's I/O contracts describe system calls, not what the peer receives.
+- **Both directions.** HTTP engine input is exactly the in-order concatenation of `AppData`.
+  TLS `AppSend` input is exactly the HTTP engine's output, in order. Nothing passes before
+  `HandshakeComplete`.
+- **The health driver** reports `Accepted(b)` exactly when all of the following hold on **one
+  fresh** client connection to `example.test:P2`:
+  - `HandshakeComplete(f)` with `check_enrolled(f.peer, D_P, K)`, where D_P is the DER that it downloaded and installed and K is its generated key;
+  - it submitted exactly `GET /health HTTP/1.1` with `Host: example.test:P2`;
+  - it received `Response(id, 200, body b)` associated with that request, with `b` equal to the known body.
+- **What stays unproved.** Socket delivery is assumption A-TRANS.
 
 ## I4. ACME model (provider A)
 
-**Identifier types.** `AccountId`, `OrderId`, `AuthzId`, `ChallengeId`, `OperationId`, `CertId`,
-`IssuerId` and `Serial` are distinct newtypes. A nonce is a `Nonce` value with no conversion
-from or to any id.
+**Identifiers.** `AccountId`, `OrderId`, `AuthzId`, `ChallengeId`, `OperationId`, `CertId`,
+`IssuerId` and `Serial` are distinct newtypes. Nonces are not in A's model: they are F's
+`NonceStore`.
 
-**The authenticated request.** It is constructed only by F's `authenticate` (below), and A
-consumes it.
+**The authenticated request.** F's `authenticate` builds it. A ghost *invariant* field, proved
+at construction, ties every field to the decoded envelope.
 
 ```rust
 pub struct AuthenticatedRequest {
+    jws: JwsVerified,              // C's result, carried at runtime: decoded header, payload bytes, the log entry index
     principal: Principal,          // Account(AccountId) | NewAccountKey(Public65)
-    op: Operation,                 // NewAccount | NewOrder | GetAuthz | AckChallenge | GetOrder | Finalize | GetCert
-    resource: ResourceId,          // typed: AuthzId | ChallengeId | OrderId | CertId | None
-    url: ExternalUrl,              // the advertised absolute URL that dispatched it
-    payload: Payload,              // Empty (POST-as-GET) | Ack ({}) | NewAccount | NewOrder(DnsNameSet) | Finalize(csr_der)
-    at: Seen<JwsVerified>,         // C's result, whose verdict this request rests on
+    op: Operation, resource: ResourceId, url: Vec<u8>, payload: Payload,
+    ghost bound: { url ≡ jws.header.url × payload ≡ specs.acme.decode op jws.payload
+                   × principal ≡ resolve jws.header.(kid|jwk) × op, resource ≡ route_of url },
 }
 ```
 
-**The transition function.** It is pure and owns all ACME state, apart from nonces.
+**The transition function.** It is pure. Time `now` is sampled once by F, at the start of each
+transition.
 
 ```rust
 pub fn transition(s: &mut AcmeState, input: Input, now: UnixTime) -> (Effects, Option<Reply>)
-enum Input  { Request(AuthenticatedRequest, Option<Result<VerifiedCsr, CsrError>> /* finalize only */),
-              ChallengeResult(ChallengeId, Valid | Invalid),
-              PolicyResult(OperationId, Approve(LeafProfile) | Deny(Reason)),
-              SignCompleted(OperationId, Signed(Signature87) | Failed(SignError) | Uncertain),
-              Reconcile(OperationId, FoundSignature(Signature87) | NotSigned) }
-enum Effect { ValidateChallenge(ChallengeId, KeyAuthorization),
-              EvaluatePolicy(OperationId, AccountId, OrderId, VerifiedCsr, LeafProfile),
-              Sign(OperationId, PreparedCertificate) }       // the only signing effect
+enum Input  { Request(AuthenticatedRequest, Option<Result<VerifiedCsr, CsrError>>),
+              ChallengeResult(ChallengeId, Attempt, Valid | Invalid),
+              PolicyResult(OperationId, Approve(ApprovedLeafProfile) | Deny),
+              PolicyLost(OperationId),                                   // injection: before_reservation
+              SignExecuted(OperationId),                                 // the signer called sign_tbs_intermediate
+              SignCompleted(OperationId, Signed(Sig87, entry) | Failed(SignError) | Uncertain),
+              SignNotExecuted(OperationId),                              // the token was dropped unexecuted (after_reservation)
+              Reconcile(OperationId, FoundSignature(Sig87, entry) | NotSigned) }  // operator input, never from HTTP
+enum Effect { ValidateChallenge(ChallengeId, Attempt, KeyAuthorization),
+              EvaluatePolicy(PolicyRequest),                            // stored immutably in s, by OperationId
+              Sign(SignAuthorization) }                                 // a linear token: not Clone, consumed by the signer
 ```
 
-**Reservation.** A `Reservation` is
-`(OrderId, AccountId, OperationId, IssuerId, Serial, VerifiedCsr, LeafProfile, tbs bytes)`. It
-is created atomically with the serial allocation, in the same transition as `prepare_issue`
-(I2). Its state is `Signing`, `Committed(CertId)`, `Failed` or `Uncertain`.
+**Binding one operation end to end.**
 
-**Finalize.**
+- **Finalize.** A `Finalize` request is accepted only if the supplied `VerifiedCsr` has
+  `c.der ≡ payload.csr_der` (the CSR bytes inside *this* authenticated request),
+  `c.names ≡ order.names`, and `c.public ∉ known_keys(s)` re-checked against current state.
+- **The policy request.** The transition then stores
+  `PolicyRequest { op, account, order, csr: c, profile }`. It is immutable.
+- **Policy results.** `PolicyResult(op, _)` is accepted only for an outstanding `PolicyRequest`.
+- **Approval.** The reservation is built from the **stored** request:
+  `Reservation { op, order, account, issuer, serial, csr, profile, tbs = prepare_leaf(csr, issuer, serial, now, profile).tbs }`.
+  The serial is allocated in the same transition.
+- **The signing effect.** `Sign` carries a `SignAuthorization { op, tbs }`, which only this
+  transition can create. The signer's only entry point consumes one token and calls
+  `sign_tbs_intermediate` once, reporting `SignExecuted` and then `SignCompleted`.
+- **Completion.** `SignCompleted(op, Signed(sig, e))` is accepted only for a reservation in
+  `Signing` with `SignExecuted` recorded, and only if the log entry `e` is
+  `(Sign, CertIssue, intermediate.public, reservation.tbs, sig, true)`.
+- **Commit.** Then `assemble` builds the DER, the store inserts it, and the reply is produced
+  in the same transition.
 
-- **Preparation.** The dispatcher calls `verify_csr(der, order.names, known_keys(s))` from a read of the state, and passes the result in. The transition **re-checks** that `c.names ≡ order.names` and that `c.public ∉ known_keys(s)`, so a CSR verified against other names or an older key set cannot be used.
-- **Signing completion.** `SignCompleted(op, Signed(sig))` is accepted only when `op` names a reservation in `Signing` and `sig.at.message ≡ reservation.tbs`.
-- **Commit.** `assemble` (I2) produces the DER, which is stored. The order becomes `valid`, and only then is the finalize reply produced, in the same transition.
+**Counters.** They are kept per operation, per order and globally, and they replace the
+earlier three-counter accounting.
 
-**History invariants.** These are proved over every finite input sequence, with A's model as the
-twin. The state carries three counters for each order and globally: `sign_actions` (`Sign`
-effects emitted), `signatures` (accepted `Signed` completions) and `commits` (certificates
-stored).
+| Counter | Incremented when |
+|---|---|
+| `sign_effects_emitted` | the transition emits `Sign(token)` |
+| `sign_actions` | `SignExecuted(op)` is accepted (the signer called `sign_tbs_intermediate`) |
+| `sign_successes` | the signer's call returned `Ok`. F reports it in `SignCompleted(Signed)`, or, when the completion is lost or uncertain, in F's signer record. |
+| `signatures` | a matching signature is accepted, by `SignCompleted(Signed)` or `Reconcile(FoundSignature)`, at most once per operation |
+| `commits` | DER is inserted in the immutable certificate store |
+
+**History invariants.** These are proved over every finite input sequence. A's twin is the
+specification.
 
 | # | Invariant |
 |---|---|
-| H1 | For each order, `sign_actions ≤ 1`, ever |
-| H2 | Each `Sign` effect is emitted in the transition that creates a fresh reservation. Serials are unique for each `IssuerId` across bootstrap and ACME issuance. |
-| H3 | Each `SignCompleted` or `Reconcile` changes state only for its matching reservation in `Signing` or `Uncertain`. A stale or duplicate completion is a no-op. |
-| H4 | `Uncertain` never leads to another `Sign` for that order. The order stays `processing` until `Reconcile`. `NotSigned` makes the order `invalid`, and it is never re-signed. |
-| H5 | For each order, `commits ≤ signatures ≤ sign_actions ≤ 1`. A success reply for a finalize, or a `valid` order, implies `commits = 1` in that state. |
-| H6 | Committed certificate bytes and `valid` orders never change |
-| H7 | A `Sign` effect for order O implies five things: O was `ready` and owned by the request's principal; every authorization of O was `valid` and unexpired at `now`; there is a `VerifiedCsr` for exactly O's names, with a key outside every known account key and issuer key; a `PolicyResult(op, Approve)` arrived for this `op`; and the request was a `Finalize` for O's finalize URL |
-| H8 | `Deny` means zero `Sign` effects for that order. The order becomes `invalid`. |
-| H9 | Every reply that discloses an order, authorization, challenge or certificate goes to its owning account |
-| H10 | A finalize on an order that is not `ready` returns `orderNotReady` and has no effect. A `badCSR` leaves the order `ready`. |
+| H1 | For each order: `commits ≤ signatures ≤ sign_successes ≤ sign_actions ≤ sign_effects_emitted ≤ 1`, ever (`sign_successes` is bounded by F's signer protocol, which refines A's history) |
+| H2 | Each `Sign` is emitted in the transition that creates a fresh reservation. `(IssuerId, Serial)` is unique across bootstrap and ACME issuance. Each `SignAuthorization` is consumed at most once. |
+| H3 | Each input naming an `OperationId` changes state only if it matches that operation's outstanding stage: policy pending, signing, or uncertain. Stale, duplicate or reordered challenge, policy, sign and reconcile inputs are no-ops, recorded as such. |
+| H4 | `Uncertain` never leads to another `Sign` for that order. `Reconcile(NotSigned)` is accepted only when no `SignExecuted` was recorded. Otherwise only `FoundSignature`, matching the reservation's TBS and the intermediate key, resolves it, and the order otherwise stays `processing`. |
+| H5 | A success reply for a finalize, or a `valid` order, implies `commits = 1` in that state, with the committed DER equal to `encode_cert(reservation.tbs, alg87, sig)` |
+| H6 | Committed DER never changes. A `valid` order never changes status. Issuance facts never change, while availability can. |
+| H7 | A `Sign` for order O implies all of the following: a `Finalize` for O was accepted while O was `ready`, from O's owner; every authorization of O was `valid` and unexpired at that finalize's `now`; the stored `PolicyRequest` holds a `VerifiedCsr` whose DER is the finalize payload's CSR, with exactly O's names and a key outside `known_keys`; and the accepted `PolicyResult` for that request was `Approve` |
+| H8 | `Deny` gives zero `Sign` for that order. The order becomes `invalid`. |
+| H9 | Ownership is checked **before** any status is disclosed. Replies about an order, authorization, challenge or certificate go only to its owner. |
+| H10 | A finalize on an order that is not `ready` returns `orderNotReady` and changes nothing except expiry processing, which is applied first at `now`. A `badCSR` leaves the order `ready`. |
+| H11 | **Staged key sets.** At bootstrap, the root, intermediate and `cat.test` keys are pairwise distinct. At newAccount, the key ∉ the issuer keys ∪ the TLS leaf keys ∪ every CSR key already accepted. At CSR acceptance, the key ∉ the account keys ∪ the issuer keys ∪ the TLS leaf keys. So no key ever serves two roles in C's lifetime. |
 
-## F's binding: nonces, authentication and dispatch
+**Expiry.** Pending and ready orders, and pending authorizations, expire 1 h after creation and
+become `invalid`. `processing` (including Uncertain) and `valid` orders do not expire. A
+`valid` order's certificate stays available for the issuer's lifetime.
+
+**The complete transition table is frozen in A's plan.** It covers input × pre-state × guard ×
+state change × effect × reply, including fault inputs and out-of-state inputs. A's first
+deliverable is that table, reviewed by Astra.
+
+## F's binding: nonces, authentication, dispatch and the signer
 
 - **`NonceStore`.**
-  - `issue()` returns 16 fresh bytes (A-ENT).
-  - `consume(n)` is atomic, and succeeds at most once for each issued nonce.
-  - It holds at most 1,024 outstanding nonces and evicts the oldest first.
-- **`authenticate(http_request, route) -> Result<AuthenticatedRequest, Problem>`** checks, in this order:
+  - Nonces are 16 bytes from `OsEntropy`.
+  - Outstanding nonces are limited to 1,024, oldest evicted first.
+  - Freshness is a **probabilistic premise**: 128-bit random values under A-ENT, not a
+    proved global invariant.
+  - `invalidate(n)` is atomic and makes `n` permanently unusable, by keeping a bounded record
+    of recently consumed nonces. A nonce older than that record is unknown, and unknown means
+    `badNonce`.
+- **`authenticate(http_request, route)`.** It works in this order:
   1. the body limit;
-  2. C's `verify_jws(bytes, expected_url = advertised URL of route, key resolution)` returning `Ok`;
-  3. `NonceStore::consume`;
-  4. `kid` resolving to an existing account, or `jwk` only on newAccount;
+  2. a **bounded parse of the protected header only**: base64url and JSON within the PROFILE
+     limits. Its `nonce` is **invalidated immediately**, whatever happens next
+     (RFC 8555 §6.5). An unparseable protected header is `malformed`, and no nonce can be
+     identified;
+  3. C's `verify_jws(log, body, advertised URL, key lookup)`;
+  4. account resolution (`kid`) or newAccount (`jwk`);
   5. the typed payload decode.
-- **No action after a refusal.** A failure at any step reaches no transition (proved). Any response carries a fresh nonce.
-- **Dispatcher.** Exactly one logical response for each dispatch, and one finalization path that adds the `Replay-Nonce`. A route that matches does not authorize anything by itself: H7 has to hold.
 
-C's result, for reference:
+  A refusal at any step reaches no transition (proved), and every response carries one fresh
+  nonce. The ordered error table is in ACME.md.
+- **The dispatcher.** It produces exactly one logical response per dispatch, with one
+  finalization path that adds `Replay-Nonce`.
+- **The signer.**
+  - It owns `IntermediateKey` and `RootKey` by move, and nothing else can reach them.
+  - It accepts only `SignAuthorization` tokens and bootstrap requests.
+  - Each token is used at most once, and F's signer record counts its executions and successes.
+  - Signature bytes flow only into `assemble`.
+
+**C's result** (`rattle-jose`):
 
 ```rust
-pub struct JwsVerified { protected: ProtectedHeader /* alg, nonce, url, Kid|Jwk */, payload: Vec<u8>,
-                         signing_input: Seen<List u8>, verdict: Verdict65 }
-pub fn verify_jws(body: &[u8], expected_url: &[u8], resolve: impl KeyLookup) -> Result<JwsVerified, JwsError>
-  ensures { result ≡ Ok j → j.verdict.valid ≡ true
-            × j.verdict.at ≡ (Jws, resolved key, specs.jws.signing_input body.now, specs.jws.sig body.now)
-            × j.protected.url ≡ expected_url.now × j.protected.alg ≡ "ML-DSA-65"
-            × specs.jws.Accepts body.now }                       -- the exact JOSE profile, duplicate-free
+pub struct JwsVerified { header: ProtectedHeader /* alg, nonce, url, Kid(Vec<u8>) | Jwk(Public65) */,
+                         payload: Vec<u8>, entry: usize,
+                         ghost ok: { (header, payload) ≡ specs.jws.decode body × specs.jws.Accepts body } }
+pub fn verify_jws(log: &mut CryptoLog, body: &[u8], expected_url: &[u8], keys: &impl KeyLookup)
+    -> Result<JwsVerified, JwsError>
+  ensures { result ≡ Ok j → (j.header, j.payload) ≡ specs.jws.decode body.now
+            × j.header.url ≡ expected_url.now × j.header.alg ≡ "ML-DSA-65"
+            × log.new[j.entry] ≡ Entry(Verify, Jws, key_of j.header keys, specs.jws.signing_input body.now,
+                                       specs.jws.sig body.now, true) }
 ```
 
-## I5. Evidence schema, version 1
+`specs.jws.decode` is the exact decoder of the JOSE profile: original components, duplicate-free
+members, and `jwk` xor `kid`.
 
-The machine-checkable schema and its validator are in `rattle-cat/evidence/` (`schema-v1.json`,
-`validate.py`). The schema is an **allowlist**: `additionalProperties: false` at every level,
-exact value patterns, and no free-text field that could carry a secret. It has these records:
+## I5. Evidence
 
-- `run`: scenario, revisions, pins, compiler digest, profile id and deviations, provider (`fixture` or `command`).
-- `boundaries`: for each boundary B1–B14 of THEOREM.md, `crossed_by` (`fixture`, `external:<impl>` or `checked`), with the driver and verdict SHA-256s.
-- `connections`: server role, observed SNI, version, suite, group, CertificateVerify and certificate schemes, ALPN, identity outcome and close_notify, all from `HandshakeFacts`.
-- `credentials`: DER, SPKI and chain SHA-256 fingerprints, serial, issuer and algorithms.
-- `acme`: opaque resource ids, transitions, policy verdict, and the counters H1/H5 for each order.
-- `http`: method, path template and status of each exchange.
-- `claims`, `external_checks` and `outcome`.
+The machine-checkable schema (v1, revised before first use in Wave 0 revision 2) and the
+validator are in `rattle-cat/evidence/`. The launcher that produces integration evidence is
+`rattle-cat/acceptance/run.py --provider command`.
 
-**Excluded, and never representable:**
+**What the schema represents.**
 
-- private keys, seeds and `rnd` values;
-- JWS bodies, protected headers and signatures;
-- raw nonces, challenge tokens and key authorizations;
+- **Origin.** Evidence is **assembled by the launcher** from per-driver observation files that
+  it collected from drivers it launched itself.
+- **An allowlist.** Every object is closed, every string pattern is exact, numbers are bounded,
+  and strings are at most 64 characters.
+- **Records.** `run`, `boundaries` (computed by the launcher), `connections`, `credentials`,
+  `fingerprint_observations`, `enrollment`, `acme` (transitions, orders with all five counters,
+  issuers, injections), `http`, `health`, `claims`, `external_checks` (run by the launcher) and
+  `outcome`.
+
+**Excluded, with no field that can hold them:**
+
+- private keys, seeds and `rnd`;
+- JWS material, nonces, challenge tokens and key authorizations;
 - traffic secrets, transcript hashes and shared secrets;
-- any HTTP body other than the known `/health` body's SHA-256.
+- every HTTP body except the known health body's SHA-256.
 
-Negotiated facts must come from `HandshakeFacts` and model transitions. A value copied from
-configuration does not qualify, and the schema's `source` field records which one each fact
-came from.
+**Residual risk.** A fingerprint field could still carry 32 secret bytes if an emitter is wrong.
 
 **The emitter's contract (F).**
 
-- **What it must prove.** Every `*_sha256` field is the SHA-256 of the named public object's
-  bytes at the named observation point. Every counter is read from the model state. This is
-  proved in the `ca` and `enroll` drivers.
-- **Why this matters.** The schema cannot tell a fingerprint from 32 secret bytes encoded as hex.
-  The emitter's contract is the only guard against a seed appearing in a fingerprint field.
-- **What the harness checks.** It validates the schema and the cases' cross-field checks. It does
-  not check provenance claims inside the evidence: provenance comes from how the harness
-  obtained the evidence (`rattle-cat/README.md`).
+- **Proved.** Each observation record is computed by a proved function. Each `*_sha256` is
+  the SHA-256 of the named public object's bytes at the named point, each counter is read from
+  model state, and each boundary item is recorded only on the path where the checked function
+  returned success.
+- **Reviewed and tested.** The final serialization and the write to the run directory. Driver
+  output has no Rattle contract (THEOREM.md).
+- **Live runs.** They never write seeds, `rnd` or entropy anywhere. Only fixture runs may name
+  their public fixture seed.

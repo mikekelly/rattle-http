@@ -1,176 +1,241 @@
 # The stage-5 composition theorem
 
-Frozen by Wave 0, 20 December 2026. This is the claim that phase 1 exists to establish, broken
-into implications. Each implication is owned by one workstream and is either **mechanized** (a
-proved Rattle program's verdict) or **composed on paper** (a reviewed argument over mechanized
-results and named hypotheses). Without this decomposition, the workstreams could each prove
-something respectable that nobody can join up (Astra review §2).
+**Frozen by Wave 0, 20 December 2026, revision 2.** Revised after Astra's Wave 0 review
+(REVIEWS.md, W0-R1). The main changes are listed below.
+
+- Safety is separated from conditional progress.
+- The credential is tied to the authenticated download by exact DER equality.
+- A root-signing implication is added.
+- E owns implications.
+- Every wrapper bridge is named.
+
+This is the claim that phase 1 exists to establish, broken into implications. Each implication
+is owned by a workstream and is one of three kinds:
+
+- **⇒m**, mechanized: it follows from a proved Rattle program's verdict, under the stated bridges;
+- **⇒p**, on paper: a reviewed argument over mechanized results and named assumptions;
+- **⇒t**, tested only.
 
 ## The run
 
-One run has two kinds of process, with private per-run state, and every socket is on
-`127.0.0.1`:
+One run has two processes, with private per-run state, and every socket is on `127.0.0.1`.
+Both are proved Rattle executables.
 
-- **C, the CA process.** It holds the root, intermediate and `cat.test` seeds, the ACME state
-  and the HTTPS server for `cat.test:P1`.
-- **P, the enrollment process.** It holds the account seed and the `example.test` leaf seed, the
-  ACME client, the second HTTPS server `example.test:P2`, and the health client.
+- **C (`ca`).** It holds the root, intermediate and `cat.test` seeds, the ACME state and the
+  `cat.test:P1` HTTPS server.
+- **P (`enroll`).** It holds the account seed and the `example.test` seed `K`, the ACME client,
+  the origin `example.test:P2`, and the health client.
 
-C writes the root certificate into the run's private directory before P starts. That is the
-bootstrap channel, A-BOOT. Each process is a proved Rattle executable whose verdict covers it.
+C writes the root certificate into the run's private directory before P starts (A-BOOT). The
+acceptance launcher starts both processes, runs the external checks and assembles the evidence
+(rattle-cat `acceptance/run.py`).
 
-## The theorem
+## The theorems
 
-**T5 (success).** Assume A-ENT, A-CLK, A-TRANS, A-RES, A-KEY, A-BOOT, Rattle's trusted base, and
-the hypotheses H-MLDSA-* and the computational assumptions below. Take any run in which P's
-health client reports `Accepted(b)` for `GET https://example.test:P2/health`, with `b` the known
-body. Then:
+**Notation.**
 
-1. **Authenticated transport.** `b` is the plaintext of records received on a TLS connection
-   whose `HandshakeFacts` are exactly the profile's: 0x0304, 0x1302, 0x11EC, 0x0905 and 0x0906,
-   with ALPN `http/1.1` and SNI `example.test`. The connection's `ValidatedPeer` `p` is
-   `validate_server(root_R, chain, example.test, now)`, where `root_R` is the root that C
-   generated in this run. The server's CertificateVerify verified under `p.leaf_public` over
-   this connection's transcript.
+- `root_R` is the root that C generated in this run.
+- `D_P` is the leaf DER that P downloaded for its order `O_P` and installed on the origin.
+- "C's committed DER for O" is the store entry of H5.
+
+Every statement is about runs in which the named processes reach the named events. None claims
+that a run makes progress. Progress is stated separately and conditionally.
+
+**T5 (success, safety).** Assume Rattle's trusted base, A-ENT, A-CLK, A-RES, A-KEY, A-BOOT and
+A-RUN, the bridges H-WRAP-*, and the hypotheses H-MLDSA-* and H-MLKEM. Assume also the
+computational assumptions, read as usual: except with negligible probability, over the run's
+fresh entropy. Then, if P's health client reports `Accepted(b)`, all of the following hold.
+
+1. **Authenticated transport.** `b` is the body of a 200 response associated with P's `GET /health`
+   on one fresh TLS connection to `example.test:P2`.
+   - The connection's `HandshakeFacts` are exactly the profile's.
+   - Its `ValidatedPeer` `p` was produced by `validate_server(root_R, chain, example.test, now)`.
+   - The server's CertificateVerify and Finished verified as in I3.
 2. **Exact credential.**
-   - `p.leaf_public` is the public key `K` that P generated for this enrollment. `K` differs from
-     every account key and issuer key known to C.
-   - `p.leaf_der` is byte-identical to the certificate that C committed for exactly one order
-     `O`, whose identifiers are exactly `{example.test}`.
+   - `p.leaf_der = D_P` and `p.leaf_public = K`.
+   - `D_P` is C's committed DER for the order `O_P`, and `O_P`'s identifiers are exactly
+     `{example.test}`.
+   - `K` is outside every key that C knew at CSR acceptance (H11).
 3. **One issuance.**
-   - C's history for `O` has `sign_actions = signatures = commits = 1`.
-   - The one `Sign` effect came from an authenticated `Finalize` request for `O`. That request was
-     signed with `O`'s owning account key and sent to `O`'s advertised finalize URL with a
-     single-use nonce.
-   - It was issued under an `Approve` decision for that operation and a `VerifiedCsr` whose names
-     are exactly `{example.test}` and whose key is exactly `K`.
-4. **Possession.** Under H-MLDSA-VERIFY and the unforgeability of ML-DSA-65, the CertificateVerify
-   in (1) was produced by a holder of `K`'s seed. Under A-KEY, that is P.
+   - For `O_P`, C's history has `sign_effects_emitted = sign_actions = sign_successes =
+     signatures = commits = 1`.
+   - The one signing came from a finalize whose JWS verified under `O_P`'s account key, over
+     the received bytes, at `O_P`'s finalize URL, with a nonce invalidated on receipt.
+   - That finalize carried a CSR whose exact DER produced the `VerifiedCsr`, with names
+     `{example.test}` and key `K`, under an `Approve` decision for that operation.
+   - Under EUF-CMA for ML-DSA-65 and A-KEY, that finalize was signed by P.
+4. **Possession.** Under H-MLDSA-VERIFY, EUF-CMA for ML-DSA-65 and A-KEY, the origin's
+   CertificateVerify was produced by P, which holds `K`'s seed.
 
-**T5-deny.** Take a run with the denying policy. For the order `O` it finalizes, C's history has
-`sign_actions = signatures = commits = 0` and `O` is `invalid`. No certificate for `O` is
-available from any resource, and P never starts the second server.
+**T5-deny (safety).** Assume the same, and a run with the denying policy in which a finalize for
+`O` reached C's transition. Then:
 
-**T5-lost.** Take a run in which the finalize reply is lost after commit, injected at
-`response_delivery`. Then P recovers by POST-as-GET of the order with a fresh nonce, and never by
-another finalize. It downloads DER byte-identical to the certificate committed for `O`, and C's
-counters for `O` stay at 1/1/1. A repeated finalize, if one is sent, gets `orderNotReady` (H10)
-and changes nothing.
+- C's five counters for `O` are 0, `O` is `invalid`, and C never sends a 200 from `O`'s
+  certificate resource.
+- P never starts the origin. P starts the origin only after `check_enrolled` succeeds on a
+  chain that it downloaded for its own order.
 
-## Boundaries
+**T5-lost (safety).** Assume the same, and a run in which the finalize reply for `O_P` is lost
+after commit (`response_delivery`). Then:
 
-The evidence reports, for each boundary that a run crosses, whether a fixture, an external
-implementation or checked code crossed it (I5 `boundaries`). An integration case passes only
-when every boundary that it requires was crossed by checked code. The acceptance harness in
-rattle-cat enforces this.
+- P sends no further finalize for `O_P`.
+- C's counters for `O_P` stay at 1.
+- If P reaches `Recovered(D)`, then D is byte-identical to C's committed DER for `O_P`, and
+  `check_enrolled` holds for it.
 
-| Id | Boundary | Owner | Required by |
+**Progress (conditional, tested).** Assume additionally the following:
+
+- every later loopback connection succeeds (A-TRANS-PROGRESS);
+- every primitive call terminates, which is not proved for ML-DSA or ML-KEM;
+- no resource abort happens;
+- no order expires before it is used, which needs less than 1 h between steps.
+
+Then the success run reaches `Accepted`, and the lost-reply run reaches `Recovered`. This is
+**tested** on every acceptance run (⇒t). It is not proved.
+
+## Boundaries and scenario coverage
+
+The launcher computes `boundaries` in the evidence from the **items** that each driver reports
+crossing. An item is recorded only on the path where the checked function returned success
+(I5's emitter contract). An integration case passes only when every item that it requires was
+reported by the right process, and that process was launched by the launcher from the pinned
+executable.
+
+| Id | Boundary | Owner | Items (process:operation) |
 |---|---|---|---|
-| B1 | `jose.verify`: JWS envelope verification (C) | C | success, deny, lost |
-| B2 | `acme.model`: `transition` and the history counters | A | all |
-| B3 | `pki.csr`: `verify_csr` | B | all |
-| B4 | `pki.issue`: `prepare_issue`, `assemble` and `bootstrap` | B | all |
-| B5 | `pki.path`: `validate_server` and `check_enrolled` | B | all |
-| B6 | `sig.mldsa`: the I1 wrappers over rattle-mldsa | F (shared) | all |
-| B7 | `kem.hybrid`: rattle-x25519mlkem768 in the handshake | D2 | all |
-| B8 | `tls.record`: AES-256-GCM, HKDF-SHA-384 and record protection | D1 | all |
-| B9 | `tls.client` | D2 | all |
-| B10 | `tls.server` | D2 | all |
-| B11 | `http1.client` | E | all |
-| B12 | `http1.server` | E | all |
-| B13 | `cat.app`: authenticate, nonces, dispatcher, the HTTPS adapter and the enrollment driver | F | all |
-| B14 | `transport.loopback`: real sockets on 127.0.0.1 | F | all |
+| B1 | `jose.verify` | C | `ca:verify_jws` |
+| B2 | `acme.model` | A | `ca:transition` |
+| B3 | `pki.csr` | B | `enroll:build_csr`, `ca:verify_csr` |
+| B4 | `pki.issue` | B | `ca:bootstrap`, `ca:issue_leaf` |
+| B5 | `pki.path` | B | `enroll:path_ca`, `enroll:check_enrolled_download`, `enroll:check_enrolled_health` |
+| B6 | `sig.mldsa` | F (shared) | `ca:mldsa`, `enroll:mldsa` |
+| B7 | `kem.hybrid` | D2 | `ca:kem_server`, `enroll:kem_client`, `enroll:kem_origin` |
+| B8 | `tls.record` | D1 | `ca:record`, `enroll:record` |
+| B9 | `tls.client` | D2 | `enroll:tls_client_ca`, `enroll:tls_client_origin` |
+| B10 | `tls.server` | D2 | `ca:tls_server`, `enroll:tls_server_origin` |
+| B11 | `http1.client` | E | `enroll:http_client` |
+| B12 | `http1.server` | E | `ca:http_server`, `enroll:http_server_origin` |
+| B13 | `cat.app` | F | `ca:authenticate`, `ca:dispatch`, `ca:signer`, `enroll:acme_client`, `enroll:health` |
+| B14 | `transport.loopback` | F | `ca:socket`, `enroll:socket` |
+
+**What each scenario requires.**
+
+| Scenario | Required items | External checks (run by the launcher, OpenSSL 3.5.5) |
+|---|---|---|
+| `success` | all | `s_client` to `cat.test:P1` and to `example.test:P2`, both verifying against `root_R` with a hostname check; `verify` of the downloaded chain |
+| `deny` | all except `ca:issue_leaf`, `ca:signer` (ACME), the two `check_enrolled_*`, every `*_origin` item and `enroll:health` | `s_client` to `cat.test:P1` |
+| `lost_reply` | all except every `*_origin` item, `check_enrolled_health` and `enroll:health`. The recovery endpoint is `Recovered(D)` with `check_enrolled_download`. | `s_client` to `cat.test:P1`; `verify` of the recovered chain |
 
 ## The implications
 
-Here `⇒m` marks an implication that a named program's verdict mechanizes, and `⇒p` one that is
-composed on paper and reviewed.
-
 | # | Implication | Kind | Owner | Rests on |
 |---|---|---|---|---|
-| I-1 | `Accepted(b)` ⇒ `b` = in-order `AppData` of one TLS client connection after `HandshakeComplete(f)`, with `f` in the profile, `f.peer` = `validate_server(cfg.anchor, chain, example.test, now)`, the CertificateVerify verdict valid over `tls_cv(TH_cert)` with `f.peer.leaf_public`, and the server Finished verified | ⇒m in P | D2 (client contract), F (the health client consumes only `AppData`) | D1 record contract; I1 O1/O2; H-MLDSA-VERIFY for reading the verdict as FIPS 204 |
-| I-2 | `validate_server` returns `Ok p` ⇒ `specs.path.Valid` with both issuer verdicts valid over the exact original TBS spans; `p.leaf_public` and `p.identity` are as stated in I2 | ⇒m in P | B | I1; H-MLDSA-VERIFY for reading the verdicts as FIPS 204 |
-| I-3 | The health client's anchor is the root read from the bootstrap channel, its expected name is `example.test`, and its expected key is `K` (`check_enrolled`) | ⇒m in P | F | A-BOOT |
-| I-4 | The leaf verifies under the intermediate key ⇒ C performed a `CertIssue` signing over exactly that leaf's TBS | ⇒p | programme (THEOREM review) | H-MLDSA-VERIFY, EUF-CMA of ML-DSA-87, A-KEY (the intermediate seed exists only in C) |
-| I-5 | In C, every signing with the intermediate key is either a bootstrap signing, whose TBS names `cat.test`, or the execution of a `Sign(op, prepared)` effect for a reservation `r` with `prepared.tbs = r.tbs = prepare_issue(r.csr, …)` | ⇒m in C | F (`IssuerKey` is moved into the one signer, which accepts only `Sign` effects and bootstrap requests), A (H2), B (`prepare_issue`) | typing and ownership |
-| I-6 | The leaf's SAN contains `example.test` (I-2), so it is not the bootstrap leaf. It is therefore `r.tbs` for an order `O` with `O.names = {example.test}`. | ⇒p, over I-2, I-5 and B's model | B | `specs.x509` injectivity of `encode_tbs` on names |
-| I-7 | C emits certificate bytes only from committed certificates. Signature bytes flow only into `assemble`, then into the store. P installs on server 2 exactly the downloaded chain. So `p.leaf_der` = the committed DER for `O`. | ⇒m in C (the output paths), ⇒m in P (the configuration), and ⇒p for "the only signature over `r.tbs` is the committed one" | F, A (H5, H6) | SUF-CMA of ML-DSA-87 with H1 (one signing per order). Checked again in every run by fingerprint equality in the evidence. |
-| I-8 | `O` committed ⇒ H7 holds for its one `Sign`, and H5 gives 1/1/1 | ⇒m in C | A | — |
-| I-9 | The `Finalize` was an `AuthenticatedRequest` ⇒ `verify_jws` returned `Ok` with a valid verdict over the received signing input under `O`'s account key, at the advertised finalize URL, with a nonce consumed once | ⇒m in C | C (`verify_jws`), F (`authenticate`) | I1; H-MLDSA-VERIFY |
-| I-10 | `VerifiedCsr.public` = the CSR's key, and C's `known_keys` excluded it. P built the CSR from `LeafKey.public = K`, and `check_enrolled` requires `p.leaf_public = K`. | ⇒m in C (B's `verify_csr`), ⇒m in P (the enrollment driver) | B, F | — |
-| I-11 | The CertificateVerify in I-1 is valid under `K` ⇒ a holder of `K`'s seed signed this transcript | ⇒p | programme | H-MLDSA-VERIFY, EUF-CMA of ML-DSA-65, A-KEY |
-| I-D | Deny ⇒ H8 (zero `Sign`), and no output path for an uncommitted certificate | ⇒m in C | A, F | — |
-| I-L | A lost finalize reply ⇒ the order is still `valid` with the same `CertId` (H5, H6). P's recovery issues only POST-as-GET of the order. | ⇒m in C and in P | A, F | — |
+| I-1 | `Accepted(b)` ⇒ one fresh client connection κ to `example.test:P2` with `HandshakeComplete(f)`, I3 client conditions (a)–(d) on κ, and `check_enrolled(f.peer, D_P, K)` | ⇒m in P | D2 (TLS client), F (health driver) | D1's record and schedule contracts, I1, H-WRAP-VERIFY |
+| I-2 | On κ: the HTTP client serialized exactly `GET /health` for `example.test:P2`. The bytes that reached its engine are exactly κ's in-order `AppData`. Its `Response(id, 200, b)` is associated with that request by the twin's `parse_response GET`. | ⇒m in P | E (engine, serializer round trip, response equation), D2 (AppData exactness), F (adapter both ways) | — |
+| I-3 | `validate_server` returning `Ok p` ⇒ `specs.path.Valid` and the two `ok` CertIssue log entries over the exact TBS spans | ⇒m in P | B | H-WRAP-VERIFY |
+| I-4 | P's `D_P` is the first certificate of the chain in the 200 body of P's POST-as-GET to `O_P`'s certificate URL. That response came on a connection κ′ to `cat.test:P1` satisfying I-1 and I-2's analogues for `cat.test`. P installed exactly that chain on the origin. P built its CSR from `K` and finalized `O_P` once. After a lost reply, P sends only POST-as-GET. | ⇒m in P | F (enrollment driver), E, D2 | — |
+| I-5 | C's certificate resource answers 200 for order O only to O's owner, and only with C's committed DER chain for O | ⇒m in C | A (H6, H9), F (dispatcher: the store is the only source of certificate bytes) | — |
+| I-6 | C's committed DER for O is `encode_cert(r.tbs, alg87, s)`, where `r` is O's unique reservation, `r.tbs = prepare_leaf(r.csr, intermediate, r.serial, …)`, `r.csr.der` is the CSR in the authenticated finalize for O, `r.csr.names = O.names`, and `r.csr.public ∉ known_keys`. The five counters for O are 1. | ⇒m in C | A (H1, H2, H5, H7, H11), B (`prepare_leaf`, `assemble`, encoding lemmas), F (signer protocol) | H-WRAP-SIGN for the log entry of `s` |
+| I-7 | The finalize for O was an `AuthenticatedRequest`: `verify_jws` returned `Ok` with an `ok` Jws log entry under O's account key, over the received signing input, at O's advertised finalize URL, and its nonce was invalidated on receipt | ⇒m in C | C (`verify_jws`, `decode`), F (`authenticate`, `NonceStore`) | H-WRAP-VERIFY |
+| I-R | **Root signing.** C's `RootKey` signs exactly two TBSs: the root's self-certificate and the intermediate (pathLen 1 against 0, so neither can stand for the other in `specs.path.Valid`). The signer confines `RootKey`. Therefore any intermediate that validates under `root_R` is C's intermediate, and any leaf that validates under it was signed by C's `IntermediateKey`. | ⇒m in C (confinement and root serial domain), ⇒p (the rest) | F, B | H-MLDSA-VERIFY, EUF-CMA of ML-DSA-87, A-KEY |
+| I-8 | **Authentic download.** κ′ authenticated `cat.test` under `root_R` (I-1 and I-3 for κ′, and I-R). Only C holds the `cat.test` key (A-KEY), and TLS 1.3 under this profile authenticates the server and protects application data. So the bytes P received on κ′ are bytes that C sent on that connection. With I-4 and I-5, `D_P` = C's committed DER for `O_P`. | ⇒p | programme (final review) | EUF-CMA of ML-DSA-65 and -87, TLS 1.3 handshake security, AEAD security |
+| I-9 | **Possession.** An `ok` CertificateVerify entry under `K` on κ means P signed it: `K`'s seed exists only in P, and P signs only its own transcripts | ⇒p | programme | H-MLDSA-VERIFY, EUF-CMA of ML-DSA-65, A-KEY |
+| I-D | **Deny.** H8 gives 0 for O, and no committed DER for O. Through I-5, no 200 from O's certificate resource. P's origin start is guarded by `check_enrolled` on a downloaded chain (⇒m in P). With I-8, P cannot obtain one. The `PolicyResult` for O's operation is the configured policy's output on the stored `PolicyRequest` (⇒m in C, F). | ⇒m in C and in P, ⇒p via I-8 | A, F | — |
+| I-L | **Lost reply.** C (H5, H6): the order stays `valid` with the same DER. P: after loss, only fresh-nonce POST-as-GET of the order and the certificate, never a finalize. `Recovered(D)` requires `check_enrolled_download`. With I-8, D is the committed DER. | ⇒m in C and in P, ⇒p via I-8 | A, F | — |
 
-Together, I-1 to I-11 give T5's four conclusions:
+**How the implications give each conclusion of T5.**
 
-- (1) from I-1, I-2 and I-3;
-- (2) from I-3, I-6, I-7 and I-10;
-- (3) from I-8 and I-9;
-- (4) from I-11.
+| Conclusion | From |
+|---|---|
+| (1) Authenticated transport | I-1, I-2, I-3 |
+| (2) Exact credential | I-1 (`check_enrolled` with `D_P` and `K`), I-4, I-8, I-5, I-6 |
+| (3) One issuance | I-6, I-7, plus EUF-CMA and A-KEY for "signed by P" |
+| (4) Possession | I-9 |
 
-Fingerprint equality is computed from actual bytes at both ends. It is the executable
-cross-check on I-4, I-6 and I-7: C's committed DER, P's downloaded DER, the DER that P's health
-client validated, and the SPKI equal to `K`.
+The evidence's fingerprint observations repeat the check of (2) on every run, at four points:
+the commit, the download, the origin configuration, and the health client's validation.
+
+**Where the mechanized part ends.**
+
+- **The wrapper bridges.** Inside each I1 wrapper, H-WRAP-* (reviewed) connect a log entry to
+  the primitive call. H-MLDSA-* then connect that call to FIPS 204.
+- **The paper steps.** Every step marked ⇒p is a reviewed paper argument.
+- **Outside every verdict.** Transport delivery and process launch are outside every verdict.
 
 ## Assumption ledger
 
-**Functional hypotheses.** These say that an implementation equals its standard. They are tested,
-not proved. They come from the published READMEs and are named in every claims table that
-depends on them.
+**Bridges.** These are reviewed and tested, and named in every claims table that relies on them.
 
-| Name | Statement | Status (source) |
+| Name | Statement |
+|---|---|
+| H-WRAP-VERIFY | In each `verify_*` wrapper of `rattle_http_shared`, the recorded `ok` is `is_ok()` of the one call `rattle_mldsa::ml_dsa_{65,87}::verify(entry.public, entry.message, [], entry.signature)` |
+| H-WRAP-SIGN | In each `sign_*` wrapper, the recorded signature is the bytes written by the one call `sign_from_seed(seed, entry.message, [], rnd)`, with the key's own seed, and `ok` is that call's `is_ok()` |
+| H-WRAP-KEYGEN | Each role key's `public` is what `generate_key_pair(seed)` wrote for that key's own seed |
+
+**Functional hypotheses.** Each says that an implementation equals its standard, for calls that
+return. They are tested only, per the published READMEs.
+
+| Name | Statement | Source |
 |---|---|---|
-| H-MLDSA-VERIFY | `rattle_mldsa` `verify` returns `Ok` exactly when FIPS 204 Algorithm 3 accepts (M′ = 0 ‖ 0 ‖ M) | Tested only: ACVP, Wycheproof, OpenSSL 3.5. The kernels are proved, but the top level has no functional contract (rattle-mldsa README). |
-| H-MLDSA-SIGN | `sign_from_seed` writes FIPS 204 Algorithm 2's signature. Its termination is not proved (rejection sampling, at most 814 attempts, bounded attempts proved). | Tested only (same) |
-| H-MLDSA-KEYGEN | `generate_key_pair(seed)` is KeyGen_internal | Tested only (same) |
-| H-MLKEM | ML-KEM-768 KeyGen, Encaps and Decaps as wholes, and the hybrid forwarding them correctly | Tested only. The kernels are proved. Termination of SampleNTT and its callers is not proved (rattle-mlkem and rattle-x25519mlkem768 READMEs). |
-| H-SHA256 | SHA-256 for thumbprints and fingerprints | Whatever rattle-sha2's extension proves when C lands it. Tested until then. |
-| H-AESGCM, H-HKDF | AES-256-GCM and HKDF-SHA-384 | D1's targets are **proved** against FIPS 197, SP 800-38D and RFC 5869 twins. Each is tested only until its claims table says otherwise. |
-| (none) | SHA-384, HMAC-SHA-384, X25519, SHA-3 and SHAKE | Proved (rattle-sha2, rattle-x25519, rattle-sha3) |
+| H-MLDSA-VERIFY | `verify(pk, M, [], σ)` returns `Ok` iff FIPS 204 ML-DSA.Verify(pk, M, σ, ctx = ε) accepts. Termination is not proved. | rattle-mldsa README: the top level has no functional contract |
+| H-MLDSA-SIGN | `sign_from_seed` writes ML-DSA.Sign(sk(seed), M, ctx = ε) with randomness `rnd` (Algorithm 2). Termination is not proved. | same |
+| H-MLDSA-KEYGEN | `generate_key_pair(seed)` is ML-DSA.KeyGen_internal(seed). Termination is not proved. | same |
+| H-MLKEM | ML-KEM-768 KeyGen, Encaps and Decaps as wholes, and the hybrid's forwarding of them (`rattle-x25519mlkem768/README.md`). Termination is not proved. | rattle-mlkem and rattle-x25519mlkem768 READMEs |
+| H-SHA256 | SHA-256 (thumbprints, fingerprints, SKI) | Whatever C's rattle-sha2 extension proves. Tested until then. |
+| H-AESGCM, H-HKDF | AES-256-GCM and the HKDF-SHA-384 schedule | D1's targets are proved. Each is tested until its claims table says otherwise. |
+| (none) | SHA-384, HMAC-SHA-384, X25519 and SHA-3 | Proved in their repositories |
 
-**Computational assumptions.** These are the standards' security. They are never proved here.
+**Computational assumptions.** These are never proved here, and they are read in the usual way:
+except with negligible probability, over fresh randomness.
 
-- EUF-CMA and SUF-CMA of ML-DSA-65 and ML-DSA-87.
-- IND-CCA of ML-KEM-768, and the security of RFC 10024's concatenation combiner.
+- EUF-CMA of ML-DSA-65 and ML-DSA-87.
+- IND-CCA of ML-KEM-768, and RFC 10024's combiner.
 - AEAD security of AES-256-GCM within RFC 9846 §5.5's limits.
 - HMAC and HKDF over SHA-384 as PRFs.
-- Collision resistance of SHA-256 and SHA-384 (transcript hashes, thumbprints, fingerprints).
-- The published analyses of TLS 1.3's handshake. Phase 1 mechanizes conformance to the profile, not the protocol's security proof.
+- Collision resistance of SHA-256 and SHA-384.
+- The published security analyses of the TLS 1.3 handshake, for I-8. Phase 1 mechanizes conformance to the profile, not those analyses.
 
 **Environment.**
 
-| Name | Assumption | What depends on it |
+| Name | Assumption | Used by |
 |---|---|---|
-| A-ENT | `OsEntropy` (getrandom) returns fresh, uniform and independent bytes. Fixture entropy is used only in fixture runs and is declared in `run.fixture`. | Key, nonce, share and `rnd` freshness: every security conclusion. Not functional correctness. |
-| A-CLK | `OsClock` is close enough to real time for the validity windows. It is not monotonic by proof. | Validity checks mean what they say |
-| A-TRANS | Loopback TCP delivers bytes in order or reports an error or EOF | Liveness only. Authenticity in T5 does not rely on the transport. |
-| A-RES | In-process resolution maps `cat.test` and `example.test` to `127.0.0.1` and the run's ports | Which socket is dialled. Identity comes from certificates, so a wrong mapping fails closed. |
-| A-KEY | A seed is never read outside its owning process. Rattle's machine model assumes no debugger and no foreign writes to memory. No erasure is claimed. | I-4, I-11 and T5 (4) |
-| A-BOOT | The run's private directory (0700) carries the root certificate from C to P unchanged, before P's first connection | I-3 |
-| A-RUN | Per-run isolation: ports, state and temp directories. No global trust store is touched. | Fresh runs |
+| A-ENT | getrandom returns fresh, uniform and independent bytes. Fixture entropy is only in fixture runs. | Every computational step. Nonce freshness is a probabilistic premise. |
+| A-CLK | `OsClock` is close enough to real time for the validity windows | Validity checks |
+| A-TRANS | Loopback TCP delivers bytes in order or reports an error or EOF. **A-TRANS-PROGRESS**: later connections succeed. | Liveness only. Never authenticity. |
+| A-RES | In-process resolution maps `cat.test` and `example.test` to 127.0.0.1 and this run's ports | Which socket is dialled. Identity comes from certificates. |
+| A-KEY | A seed is never read outside its owning process (Rattle's machine model: no debugger, no foreign writes). Nothing is erased. | I-R, I-8, I-9, T5 (3) and (4) |
+| A-BOOT | The run's private directory (0700) carries `root_R` from C to P unchanged, before P's first connection | I-1, I-4 |
+| A-RUN | Per-run isolation: fresh ports, directories and entropy; no global trust store | All three theorems |
+| A-LAUNCH | The acceptance launcher, Python and OpenSSL are trusted test code. The executables launched are those that Bazel built as the drivers' verdict targets. | Evidence attestation only. Never a theorem. |
 
 **Rattle's trusted base** ([threat model at 3237c1496](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md)).
 
-- **Trusted components.** AnTT's kernel, elaborator and caches; the front end (source to MIR); MIR semantics, the program logic and the standard library's contracts; the x86-64 and Linux model; the driver; the `rattle` executable's bootstrap, AnTT and musl; Bazel and the build rules.
+- **Trusted components.** AnTT's kernel, elaborator and caches; the front end; MIR semantics,
+  the program logic and the standard library's contracts; the x86-64 and Linux model; the
+  driver; the `rattle` executable's bootstrap, AnTT and musl; Bazel and the build rules.
 - **Known holes that bind this programme.**
-  - Stale caches: expunge after moving libraries.
+  - Stale caches.
   - Custom axioms: none are allowed.
-  - Editing during a build: never edit during one.
-  - Misleading contracts: each claims table reviews its contracts' wording.
-  - Unlinked libraries: a contract counts only in a proved program, here the drivers P and C.
+  - Editing during a build.
+  - Misleading contracts.
+  - Unlinked libraries.
+  - `Seen` and similar snapshots, which own nothing, so a proof by hand can choose them. They are
+    never used as evidence (INTERFACES.md I1).
 - **Outside every verdict.**
-  - An abort for lack of a resource is allowed at any call, and the backend theorem leaves out the runtime's own memory, thread and wait calls.
-  - Rattle makes no claim about timing, memory use or side channels.
-  - I/O contracts describe system calls, not what a peer receives.
-  - What a driver prints has no contract. Tests check its output.
-- **The Python harness.** It is test code. Its verdicts are test results, outside the theorem.
+  - Resource-exhaustion aborts at any call.
+  - The runtime's own memory, thread and wait calls.
+  - Timing, memory use and side channels.
+  - What a peer receives: I/O contracts describe system calls.
+  - What a driver prints, which has no contract.
 
 ## What T5 does not claim
 
 - **Domain control.** Challenge validation is simulated.
 - **Uniqueness across restarts.** It holds within one issuer lifetime only.
 - **Timing and secrets.** No constant time, and no erasure of secrets.
-- **Termination.** Signing and ML-KEM termination are not proved. T5 is a safety statement about runs that reach `Accepted`.
-- **Conformance and interoperability.** No conformance to TLS, ACME, X.509 or HTTP beyond the profile, and no interoperability beyond what the evidence's `external_checks` record.
-- **Wider acceptance and confidentiality.** Nothing about browser or WebPKI acceptance, or the confidentiality of application data. Confidentiality would need the computational analysis that is listed above as assumed.
+- **Progress.** Progress is tested, not proved.
+- **Revocation.** None.
+- **Conformance and interoperability.** No conformance to TLS, ACME, X.509 or HTTP beyond
+  PROFILE.md's declared subset, and no interoperability beyond what the launcher's external
+  checks record.
+- **Wider acceptance.** Nothing about browser or WebPKI acceptance.

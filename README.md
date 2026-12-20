@@ -9,7 +9,7 @@ HTTPS in [Rattle](https://github.com/anthropics/rattle). The tracer bullet works
 3. Every boundary in between carries evidence of the
    [rattle-crypto](https://github.com/mikekelly/rattle-crypto#the-method) kind.
 
-**Status, 20 December 2026: design frozen (Wave 0). Nothing is built yet.** This repository
+**Status, 20 December 2026: design frozen (Wave 0, revision 2, after an Astra review). Nothing is built yet.** This repository
 holds no protocol code. It is a private local draft and has not been pushed.
 
 ## Documents
@@ -17,8 +17,8 @@ holds no protocol code. It is a private local draft and has not been pushed.
 | Document | What it freezes |
 |---|---|
 | [docs/PROFILE.md](docs/PROFILE.md) | The one phase-1 profile: TLS 1.3 (0x1302, 0x11EC, 0x0905/0x0906), ACME, JOSE, PKI, HTTP/1.1, size limits checked against measured worst cases, pinned specifications, deviations, and what phase 2 gets |
-| [docs/INTERFACES.md](docs/INTERFACES.md) | I0 shared types; I1 signing and verification by role, with the three obligations at each crypto boundary; I2 PKI (`ValidatedPeer`); I3 sans-IO engines; I4 ACME model and history invariants; I5 evidence |
-| [docs/THEOREM.md](docs/THEOREM.md) | The stage-5 composition theorem, its owned implications, the boundaries B1–B14 and the assumption ledger |
+| [docs/INTERFACES.md](docs/INTERFACES.md) | I0 shared types; I1 signing and verification through a runtime `CryptoLog`, with the three obligations at each crypto boundary; I2 PKI (`ValidatedPeer`); I3 sans-IO engines; I4 ACME model, the five issuance counters and history invariants H1–H11; I5 evidence |
+| [docs/THEOREM.md](docs/THEOREM.md) | The stage-5 composition theorems (safety) and conditional progress, their owned implications, the boundary items with per-scenario coverage, and the assumption ledger |
 | [docs/ACME.md](docs/ACME.md) | Retry and refusal semantics, failure injection points, and newOrder's non-idempotence |
 | [docs/MANIFEST.md](docs/MANIFEST.md) | Donors, pins, licences, and what may be copied where |
 | [docs/CONVENTIONS.md](docs/CONVENTIONS.md) | Repositories, Bazel modules and the pin set, proved drivers, claims tables, planted bugs, host rules, Astra reviews, and the change procedure |

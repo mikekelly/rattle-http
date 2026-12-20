@@ -1,6 +1,6 @@
 # Phase-1 profile
 
-Frozen by Wave 0, 20 December 2026. This is the one profile that every phase-1 run uses: the
+Frozen by Wave 0, 20 December 2026, **revision 2**, after Astra's Wave 0 review (REVIEWS.md W0-R1). The revision changed CCS and SNI, the DNS rules, the size table, the deviations, the HTTP dispositions and PEM. This is the one profile that every phase-1 run uses: the
 TLS, ACME, JOSE, PKI and HTTP choices, and the size limits. A change goes through
 [CONVENTIONS.md, "Changing a frozen document"](CONVENTIONS.md#changing-a-frozen-document).
 
@@ -14,14 +14,14 @@ It is never accepted in part, and there is never a fallback to a classical algor
 | Specification | Revision | Used for |
 |---|---|---|
 | [RFC 9846](https://www.rfc-editor.org/rfc/rfc9846.html) | RFC (obsoletes RFC 8446) | **Normative** for TLS 1.3. Donors model RFC 8446. Each TLS twin keeps the delta in its `docs/SPEC-REVIEW.md` (see [below](#rfc-9846-against-rfc-8446)). |
-| [draft-ietf-tls-mldsa-06](https://datatracker.ietf.org/doc/draft-ietf-tls-mldsa/06/) | -06, 11 Sep 2026, in the RFC Editor queue | ML-DSA SignatureSchemes in TLS 1.3. Experimental until published. |
+| [draft-ietf-tls-mldsa-06](https://datatracker.ietf.org/doc/draft-ietf-tls-mldsa/06/) | -06, 11 Sep 2026, intended status Informational, in the RFC Editor queue | ML-DSA SignatureSchemes in TLS 1.3. The implementation is marked experimental until the draft is published. That is a statement about project maturity, not the document's category. |
 | [IANA TLS parameters](https://www.iana.org/assignments/tls-parameters/) | page "Last Updated 2026-11-05", read 2026-12-20 | `0x0905` mldsa65, `0x0906` mldsa87 (Recommended N, draft-ietf-tls-mldsa); `0x11EC` X25519MLKEM768 (Recommended Y, RFC 10024) |
 | [RFC 10024](https://www.rfc-editor.org/rfc/rfc10024.html) | RFC | X25519MLKEM768: client share 1,216 B (ML-KEM-768 encapsulation key 1,184 ‖ X25519 32), server share 1,120 B (ciphertext 1,088 ‖ X25519 32), shared secret 64 B (ML-KEM ‖ X25519). ML-KEM comes first throughout. |
 | [RFC 8555](https://www.rfc-editor.org/rfc/rfc8555.html) | RFC | ACME |
 | [RFC 9964](https://www.rfc-editor.org/rfc/rfc9964.html) | RFC | ML-DSA in JOSE: `alg` `ML-DSA-65`, `kty` `AKP`, thumbprint members `alg`, `kty`, `pub` |
 | [RFC 9881](https://www.rfc-editor.org/rfc/rfc9881.html) | RFC | ML-DSA in X.509: OIDs 2.16.840.1.101.3.4.3.18 / .19, parameters absent, raw key in the BIT STRING, empty context, no HashML-DSA. Appendix A's `SIZE (2602)` for ML-DSA-87 keys is a typo for §4's 2,592. |
 | [RFC 5280](https://www.rfc-editor.org/rfc/rfc5280.html), [RFC 2986](https://www.rfc-editor.org/rfc/rfc2986.html), [RFC 9525](https://www.rfc-editor.org/rfc/rfc9525.html) | RFCs | Certificates, PKCS#10 and service identity |
-| RFC 7515, 7638, 4648 §5, 8259, 7468 | RFCs | JWS, JWK thumbprints, base64url, JSON and PEM |
+| RFC 7515, 7638, 4648 §5, 8259, 7468 | RFCs | JWS, JWK thumbprints, base64url, JSON and PEM. RFC 8555 is read with its verified errata, including EID 5983 (no blank line between certificates in a PEM chain). RFC 9881 is read with EID 8699 (the ML-DSA-87 key size is 2,592). |
 | RFC 9110, RFC 9112 | RFCs | HTTP semantics and HTTP/1.1 |
 | RFC 5869, RFC 6066 §3, RFC 7301 | RFCs | HKDF, SNI and ALPN |
 | FIPS 197, SP 800-38D, FIPS 180-4, FIPS 202, FIPS 203, FIPS 204 | as published | AES, GCM, SHA-2, SHA-3, ML-KEM, ML-DSA |
@@ -36,7 +36,7 @@ column. Each TLS twin cites the RFC 9846 section that it follows.
 
 | RFC 9846 change | Phase 1 |
 |---|---|
-| KeyShare values must not be reused between connections | Every connection draws fresh key-share entropy (I3 `HandshakeEntropy`, consumed once) |
+| KeyShare values must not be reused between connections | Every connection draws fresh key-share entropy (I3 `ClientEntropy` and `ServerEntropy`, consumed once by move) |
 | Key update before the usage limits is now a MUST, and the limits' scope is clarified | The sender refuses to seal record 2^24 under one key (below AES-GCM's 2^24.5) and closes the connection, since phase 1 has no KeyUpdate. The receiver enforces no limit (§5.5: SHOULD NOT). |
 | The number of KeyUpdates is limited | Phase 1 sends none. Receiving one is a [deviation](#deviations-from-the-standards). |
 | Clients must ignore NewSessionTicket if they do not support resumption | The client discards NewSessionTicket. The server never sends one. |
@@ -54,23 +54,24 @@ column. Each TLS twin cites the RFC 9846 section that it follows.
 | Cipher suite | `cipher_suites` = [0x1302] (TLS_AES_256_GCM_SHA384) | Requires 0x1302 |
 | Group | `supported_groups` = [0x11EC], `key_share` = [one 1,216-byte X25519MLKEM768 share] | Requires a 0x11EC share of exactly 1,216 bytes and answers with a 1,120-byte share. There is no HelloRetryRequest. |
 | CertificateVerify | `signature_algorithms` = [0x0905] | Signs with mldsa65 (0x0905). Requires 0x0905 in the client's list. |
-| Certificate signatures | `signature_algorithms_cert` = [0x0906] | Requires 0x0906 in `signature_algorithms_cert`, or in `signature_algorithms` if the former is absent (RFC 9846 §4.3.3). With our client it is always present. |
-| ML-DSA context | FIPS 204 `ctx` is empty (draft-ietf-tls-mldsa-06 §3.2). The TLS context string of RFC 9846 §4.5.3 is inside the signed message. | Same |
+| Certificate signatures | `signature_algorithms_cert` = [0x0906] | Requires 0x0906 in `signature_algorithms_cert`, or in `signature_algorithms` if the former is absent (RFC 9846 §4.3.3). OpenSSL 3.5.5 never sends `signature_algorithms_cert` (`ssl/statem/extensions.c`), so with OpenSSL as client the fallback applies. Its `signature_algorithms` then must contain both 0x0905 and 0x0906. |
+| ML-DSA context | FIPS 204 `ctx` is empty (draft-ietf-tls-mldsa-06 §3.2). The TLS context string of RFC 9846 §4.5.2 (CertificateVerify) is inside the signed message. | Same |
 | ALPN | `application_layer_protocol_negotiation` = ["http/1.1"]. The client requires the server to select it. | Requires "http/1.1" in the offer and selects it. Otherwise it sends `no_application_protocol`. |
-| SNI | `server_name` = one `host_name`, the expected DNS name | Requires one `host_name` equal to its configured name (`cat.test` or `example.test`). Otherwise it sends `unrecognized_name`. It sends no SNI acknowledgement. |
-| Session ID | `legacy_session_id` empty, and no middlebox-compatibility mode | Echoes the client's `legacy_session_id` (0 to 32 bytes) |
+| SNI | `server_name` = one `host_name`, the expected DNS name | Requires one `host_name` equal to its configured name after `dns_name_from_wire` (`cat.test` or `example.test`). An absent SNI gets `missing_extension`, and an unacceptable name gets `unrecognized_name`. The server sends an **empty `server_name` in EncryptedExtensions**, since SNI decides acceptance (RFC 6066 §3). |
+| Session ID | `legacy_session_id` empty, and no middlebox-compatibility mode | Echoes the client's `legacy_session_id` (0 to 32 bytes). If it is non-empty, the server sends one dummy `change_cipher_spec` record immediately after ServerHello (RFC 9846 Appendix E.4). OpenSSL clients send a 32-byte id. |
 | PSK, resumption, 0-RTT, tickets | No `pre_shared_key`, `psk_key_exchange_modes` or `early_data`. NewSessionTicket is discarded. | Refuses a `pre_shared_key` or `early_data` offer (`illegal_parameter`). Never sends NewSessionTicket. |
 | Client authentication | None. ACME authenticates accounts by JWS, not by TLS. | Never sends CertificateRequest |
 | Server certificate list | Exactly two entries: [leaf, issuing intermediate]. Empty `certificate_request_context`. No per-entry extensions. | Sends exactly [leaf, intermediate] and never the root |
 | Trust anchor | One root certificate per run, supplied before the first connection | n/a |
 | Path profile | I2 `validate_server` ([PKI](#pki-profile)) | n/a |
-| ChangeCipherSpec | Drops one unprotected CCS record of value 0x01 received after its ClientHello and before the peer's Finished (RFC 9846 §5). Any other CCS is `unexpected_message`. | Same, after the first ClientHello. Neither peer sends CCS. |
-| KeyUpdate | Not sent. Receiving one is `unexpected_message` ([deviation](#deviations-from-the-standards)). | Same |
+| ChangeCipherSpec | Drops **every** unprotected CCS record of value 0x01 received after the first ClientHello and before the peer's Finished (RFC 9846 §5). Any other CCS value, or a protected CCS, is `unexpected_message`. Our client sends none. | Same. It sends the dummy CCS only in the case above. |
+| KeyUpdate | Not sent. Receiving one is `unexpected_message` ([deviation](#deviations-from-the-standards)). Because of this, the sender closes with `close_notify` while at least one seal remains under the current key. D1 allows exactly 2^24 seals, sequence numbers 0 to 2^24 − 1, and D2 reserves the last one for `close_notify`. | Same |
 | Closure | Sends `close_notify` (warning) before closing its write side. Records whether the peer's `close_notify` arrived before EOF. | Same |
 
 **Records** (RFC 9846 §5):
 
 - **Senders.**
+  - At most 2^24 records are sealed per key, sequence 0 to 2^24 − 1. The last is reserved for `close_notify`.
   - Plaintext fragments are at most 2^14 bytes.
   - Senders add no padding. Ciphertext is at most 2^14 + 1 + 16 bytes.
   - Protected records have outer type 23 and `legacy_record_version` 0x0303, and use the 5-byte header as AAD.
@@ -89,7 +90,7 @@ column. Each TLS twin cites the RFC 9846 section that it follows.
 - PSK is 48 zero bytes.
 - The (EC)DHE input is the 64-byte hybrid secret.
 - Traffic keys are 32 bytes and IVs are 12. The record nonce is the IV XOR the 64-bit sequence number, left-padded.
-- Finished is HMAC-SHA-384.
+- Finished is HMAC-SHA-384 under `finished_key` = HKDF-Expand-Label(handshake traffic secret, "finished", "", 48). The server's covers the transcript through its CertificateVerify, and the client's covers it through the server Finished (RFC 9846 §4.5.3).
 
 ## ACME profile
 
@@ -152,7 +153,7 @@ exactly.
 **Key handling.**
 
 - Every private key is a 32-byte FIPS 204 seed ξ (the RFC 9964 §4 and RFC 9881 seed form). It is generated fresh from system entropy for each run and role, and used through `sign_from_seed`.
-- All five public keys must be pairwise distinct. The run checks this at bootstrap, and I2 `verify_csr` enforces it for the CSR key.
+- No key serves two roles in C's lifetime. This is enforced in stages (INTERFACES.md H11): C's own three keys at bootstrap, account keys at newAccount, and CSR keys at CSR acceptance, each against every key known at that point. The client also checks that its CSR key is not its account key (RFC 8555 §11.1).
 - Live signing is hedged: `rnd` is 32 fresh bytes. Deterministic signing (`rnd` = 0) is for fixtures and vectors only.
 
 **AlgorithmIdentifier.** `SEQUENCE { OID id-ml-dsa-65 | id-ml-dsa-87 }` with parameters
@@ -179,10 +180,12 @@ byte-identical.
 
 **DNS names** (the `DnsName` type of [INTERFACES.md §0](INTERFACES.md#0-shared-types-rattle_http_shared)):
 
-- ASCII LDH only, already lower case.
-- 1 to 63 octets per label and at least two labels. At most 253 octets in total, with no trailing dot.
-- No wildcard, no IDN processing and no IP addresses.
-- Comparison is byte equality. Upper-case input is refused, not folded. There is no CN fallback.
+- **Issuance.** Order identifiers and CSR SANs must already be canonical: lower-case ASCII LDH.
+- **Labels.** 1 to 63 octets each, at least two of them. No label begins or ends with `-`.
+- **Refused outright.** Labels beginning with `xn--` (A-labels are refused in phase 1), a last label that is all digits (this excludes IP literals), and wildcards.
+- **Total length.** At most 253 octets, with no trailing dot.
+- **Identity comparison.** It is case-insensitive per RFC 9525 §6. A presented SAN or SNI is ASCII-lowercased (`dns_name_from_wire`) before an exact comparison. Signed bytes are never rewritten.
+- **No CN fallback.**
 
 **CSR** (`verify_csr`): any departure is `badCSR`.
 
@@ -192,7 +195,7 @@ byte-identical.
 - Requesting any other extension, including basicConstraints or keyUsage, is `badCSR`.
 - `signatureAlgorithm` is id-ml-dsa-65. The signature is 3,309 bytes over the **original** DER of `CertificationRequestInfo`.
 - Exact DER: every byte consumed, minimal lengths, no indefinite lengths.
-- The CSR key must not equal any account key that the server knows, of any account, or any issuer key (RFC 8555 §11.1).
+- The CSR key must not equal any account key that the server knows, of any account, any issuer key, or the `cat.test` TLS key (RFC 8555 §11.1, H11).
 
 **Path validation** (`validate_server`).
 
@@ -203,11 +206,12 @@ byte-identical.
 - **Identity.** The expected DnsName must be among the leaf's SAN dNSNames. There is no wildcard and no CN.
 - **Result.** A `ValidatedPeer` (I2), never a Boolean.
 
-**PEM** (RFC 7468 strict):
+**PEM** (RFC 7468 strict form; RFC 8555 §9.1 with erratum 5983):
 
-- `-----BEGIN CERTIFICATE-----`, then 64-character base64 lines (the last one shorter), then `-----END CERTIFICATE-----`.
-- LF line endings, a final LF, and no other text.
-- The chain is the leaf, then the intermediate.
+- **Generated.** `-----BEGIN CERTIFICATE-----` LF, then base64 lines of 64 characters, with the last one 1 to 64 characters. Then `-----END CERTIFICATE-----` LF.
+- **The chain.** The leaf, then the intermediate, adjacent, with no blank line and no other text.
+- **Received by our client.** Exactly that form. CRLF and other RFC 7468 lax forms are refused, a declared deviation for parsing.
+- **Fixtures.** They cover a full-width final line, CRLF (refused) and two adjacent messages.
 
 ## HTTP/1.1 profile
 
@@ -223,78 +227,121 @@ byte-identical.
   - The client parses a response knowing its request's method (RFC 9112 §6.3).
 - **Fields.** Repeated fields are kept in order. Connection-specific fields are kept apart from end-to-end ones.
 - **EOF.** The response is complete when its `Content-Length` is satisfied. EOF earlier than that is `Truncated` and is never a completed message.
+- **Dispositions.** Every one of these happens before any dispatch. E's twin fixes the order in which they are checked.
+  - Repeated or comma-listed `Content-Length`, `Content-Length` with `Transfer-Encoding`, whitespace before a field colon, obs-fold, or an invalid field: `400`.
+  - Request-target over 2,048 bytes: `414`. Head over the limit: `431`. Body over the limit: `413`.
+  - A valid but unsupported method, `Transfer-Encoding`, `Expect` or `Upgrade`, or absolute-form: `501`.
+  - Every error response has `Connection: close` and a bounded fixed body.
+- **Origin responses.**
+  - Origins have a clock, so every response carries `Date` (RFC 9110 §6.6.1).
+  - A `405` carries `Allow`.
+  - HEAD responses may carry the GET representation's `Content-Length` and never a body.
+  - 1xx and `204` never carry `Content-Length`. 304 is never sent.
+- **The client.**
+  - It refuses 1xx interim responses, a declared deviation.
+  - It refuses a body-bearing response without `Content-Length`, never reading it as close-delimited.
 
 ## Size limits
 
 Each limit applies to the current message. Bytes of a following message never count against
 it. Every limit is tested on both sides of the boundary.
 
-| Item | Limit | Worst case in phase 1 | Owner |
-|---|---|---|---|
-| TLSPlaintext fragment | 2^14 = 16,384 B | 16,384 | D1 |
-| TLSCiphertext (received) | 2^14 + 256 = 16,640 B | ours: 16,401 | D1 |
-| Records sealed per traffic key | < 2^24, then close | < 100 per connection | D1 |
-| Handshake message body | 32,772 B (Certificate: 1 + 3 + 32,768) | 14,469 (Certificate) | D2 |
-| `certificate_list` | 32,768 B | 14,469 | D2 |
-| Certificate DER (each) | 8,192 B | 7,551 intermediate, 6,908 leaf, ~7,160 with a 253-octet name | B |
-| CSR DER | 8,192 B | 5,358, ~5,600 with a 253-octet name | B |
-| JWS protected header (decoded) | 4,096 B | ~2,800 (`jwk` form) | C |
-| JWS payload (decoded) | 16,384 B | ~7,480 (finalize, worst-case CSR) | C |
-| JWS signature | exactly 3,309 B decoded | 3,309 | C |
-| JWS flattened JSON | 32,768 B | ~14,400 (finalize) | C |
-| HTTP request line | 2,048 B | < 300 | E |
-| HTTP field line | 4,096 B | < 300 | E |
-| HTTP field count | 32 | < 10 | E |
-| HTTP head (request or response) | 8,192 B | < 1,000 | E |
-| HTTP body (request or response) | 65,536 B | ~22,300 (worst-case PEM chain) | E, F |
-| HTTP output queue (per connection) | 73,728 B (head + body) | ~23,300 | E |
-| URL (advertised or JWS `url`) | 256 B | < 100 | F |
-| Replay-Nonce | exactly 22 base64url characters (16 random bytes) | 22 | F |
-| Outstanding nonces | 1,024 (oldest evicted, then `badNonce`) | < 20 | F |
-| Evidence file | 1 MiB | < 64 KiB | F |
+The table separates three things:
+
+- the **limit**, the accepted-input maximum;
+- the **generated maximum**, the largest our own encoders can produce under this profile, which owners derive from their frozen encoders and prove where stated;
+- a **measured example**.
+
+Exceeding a limit is always an explicit refusal with the stated disposition, never a
+truncation.
+
+| Item | Limit (accepted) | Generated maximum | Measured example | On exceeding | Owner |
+|---|---|---|---|---|---|
+| TLSPlaintext fragment | 2^14 = 16,384 B | 16,384 | — | `record_overflow` | D1 |
+| TLSCiphertext received | 2^14 + 256 = 16,640 B | 16,401 | — | `record_overflow`, before decryption | D1 |
+| Seals per traffic key | 2^24 (sequence 0 to 2^24 − 1) | < 100 per connection | — | `KeyLimit`, so close | D1, D2 |
+| Handshake message body | 32,772 B | 16,398 (Certificate: 4 + 16,394) | 14,473 | `decode_error` / `record_overflow` | D2 |
+| `certificate_list` | 32,768 B | 16,394 (2 × (3 + 8,192 + 2)) | 14,469 | `decode_error` | D2 |
+| Handshake reassembly storage | 32,776 B (one message and its header) | — | — | `unexpected_message` | D2 |
+| TLS pending output (per connection) | 49,920 B (3 full records) | — | — | the engine stops accepting `AppSend` | D2 |
+| Certificate DER (each) | 8,192 B | ≤ 8,192, a proved `prepare_*` postcondition | 7,551 intermediate, 6,908 leaf | `IssueError` / `bad_certificate` | B |
+| CSR DER | 8,192 B | 5,617 (253-octet name, critical SAN) | 5,358 | `badCSR` | B |
+| JWS protected header (decoded) | 4,096 B (5,462 base64url characters) | ~2,800 (`jwk` form) | — | `malformed` | C |
+| JWS payload (decoded) | 12,288 B (16,384 base64url characters, the JSON string limit) | ~7,500 (finalize, 5,617-byte CSR) | — | `malformed` | C |
+| JWS signature | exactly 3,309 B (4,412 characters) | 3,309 | — | `malformed` | C |
+| JWS flattened JSON | 32,768 B | ~26,600 at the decoded limits; ~14,800 for a real finalize | — | `413` | C, F |
+| JSON | depth 4; 16 members per object; 16 items per array; 64 nodes in total; strings 16,384 B | — | — | `malformed` | C |
+| HTTP request line / status line | 2,048 B | < 300 | — | `414` / client `Fail` | E |
+| HTTP field line | 4,096 B | < 300 | — | `431` | E |
+| HTTP field count | 32 | < 12 | — | `431` | E |
+| HTTP head | 8,192 B | < 1,000 | — | `431` / client `Fail` | E |
+| HTTP body (either direction) | 65,536 B | 32,768 (request); 22,298 (PEM chain) | — | `413` / client `Fail` | E, F |
+| HTTP output queue (per connection) | 73,728 B | ~23,300 | — | refuse the response with `500` | E |
+| Adapter buffers (per connection) | input 16,640 + 8,192 + 65,536; output as above | — | — | close the connection | F |
+| PEM chain received (client) | 22,528 B | 22,298 | — | `Fail` | F |
+| URL (advertised or JWS `url`) | 256 B | < 100 | — | `malformed` | F |
+| Replay-Nonce | exactly 22 base64url characters | 22 | — | `malformed` | F |
+| Outstanding / recently-invalidated nonces | 1,024 / 4,096 | < 20 | — | oldest evicted | F |
+| Accounts / orders / outstanding operations (per CA) | 64 / 256 / 16 | 1 / 1–2 / 1 | — | `500 serverInternal`, recorded | A, F |
+| `CryptoLog` entries (per process) | 4,096 | < 200 | — | wrappers fail closed | F |
+| Retained transitions and HTTP records (evidence) | 256 each | < 40 | — | the run fails (`aborted`) | F |
+| Evidence file | 1 MiB | < 64 KiB | — | the run fails | F |
 
 ### Worst-case sizes
 
-These are computed from the encodings and measured on a mixed chain that OpenSSL 3.5.5
-generated under exactly this profile (20 Dec 2026, under nice and taskset). The names were
-`CN=rattle-cat test intermediate` plus 16 hex characters, the leaf held SAN `example.test`, and
-every serial was a 20-octet positive INTEGER.
+The figures below come from the encodings, together with a chain that OpenSSL 3.5.5 generated
+on 20 Dec 2026 under nice and taskset. That chain was a mixed ML-DSA-87/65 chain with this
+profile's extensions, `CN=rattle-cat test intermediate` plus 16 hex characters, and SAN
+`example.test`. It is a **conservative example, not the frozen profile**: OpenSSL used 20-octet
+serials where the profile allows at most 9 octets, and SKIs follow OpenSSL's defaults.
 
 | Object | Computed lower bound (key + signature + fixed DER) | Measured |
 |---|---|---|
 | ML-DSA-65 SPKI | 4 + 13 + (4 + 1 + 1,952) = 1,974 | — |
 | ML-DSA-87 SPKI | 4 + 13 + (4 + 1 + 2,592) = 2,614 | — |
 | ML-DSA-87 signature BIT STRING | 4 + 1 + 4,627 = 4,632 | — |
-| Root cert (87 key, 87 signature) | > 7,259 | 7,543 |
-| Intermediate cert (87 key, 87 signature) | > 7,259 | 7,551 |
-| Leaf cert (65 key, 87 signature) | > 6,619 | 6,908 |
+| Root certificate | > 7,259 | 7,543 |
+| Intermediate certificate | > 7,259 | 7,551 |
+| Leaf certificate (65 key, 87 signature) | > 6,619 | 6,908 |
 | Leaf CSR (65 key, 65 signature) | > 5,301 | 5,358 |
 
-- **Server Certificate message.** 4 + 1 + 3 + (3 + 6,908 + 2) + (3 + 7,551 + 2) = 14,477. Add CertificateVerify 4 + 2 + 2 + 3,309 = 3,317, EncryptedExtensions about 21 and Finished 4 + 48 = 52, for a flight of **about 17,867 bytes**. That is more than one 16,384-byte record, so fragmentation is mandatory.
-- **ServerHello.** About 1,210 bytes, with the 1,120-byte share. **ClientHello**: about 1,450 bytes.
-- **Finalize JWS.** CSR 5,600 → 7,467 base64url characters, payload JSON ~7,480 → 9,974 characters. The `kid` protected header is ~300 → 400 characters, and the signature is 4,412 characters. That gives a body of **about 14,800 bytes**.
-- **newAccount JWS.** The protected header with `jwk` is ~2,800 → 3,734 characters, so the body is **about 8,300 bytes**.
-- **PEM chain.** Two certificates of up to 8,192 DER bytes become at most 2 × (10,924 + 171 + 54) = **22,298 bytes**.
-
-Each limit leaves at least a factor of two over the worst case, except the per-certificate DER
-limit. That limit is 8% over a worst-case intermediate, and it is deliberately tight. A
-generated certificate that would exceed a limit is an issuance error, never a truncation.
+- **Certificate message (measured).** The list is 14,469 bytes, the body 14,473 and the message
+  with its header 14,477. Add CertificateVerify (3,317), EncryptedExtensions (about 25, with the
+  empty SNI) and Finished (52), for a flight of **about 17,870 bytes**. That is more than one
+  16,384-byte record, so fragmentation is mandatory.
+- **Certificate message at the DER caps.** The list is 16,394 bytes and the message 16,402.
+- **The other handshake messages.** ServerHello is about 1,210 bytes, with the 1,120-byte share
+  and up to 32 bytes of session id. ClientHello is about 1,450 bytes from our client. OpenSSL's
+  ClientHello is larger and under 4 KiB.
+- **The JWS bodies.** A finalize body is about 14,800 bytes and a newAccount body about 8,300.
+- **The PEM chain.** At the DER caps it is 2 × (10,924 + 171 + 54) = **22,298 bytes**.
+- **Headroom.** Every limit is above its generated maximum. Headroom is deliberately small
+  where the generated maximum is exactly derived: the DER caps, the JWS signature, the nonce
+  and the PEM chain.
 
 ## Deviations from the standards
 
-Each one is declared in the evidence's `profile` record and in the claims tables.
+Each one is declared in the evidence's `run.profile.deviations` record and in the claims tables.
 
 1. **TLS.**
-   - No HelloRetryRequest. A ClientHello without an acceptable share fails with `handshake_failure` where RFC 9846 would send HRR.
+   - No HelloRetryRequest, and therefore no cookie support. A ClientHello without an acceptable share fails with `handshake_failure`.
    - No KeyUpdate. Receiving one is `unexpected_message`, against RFC 9846 §4.7.3.
-   - Only one suite, one group and one scheme for each use, against the §9.1 mandatory-to-implement list.
+   - Only one suite, one group and one scheme for each use, against §9.1's mandatory-to-implement list.
+   - No client authentication. No tickets: the client ignores NewSessionTicket, which is permitted.
 2. **ACME.**
-   - The directory and newNonce do not accept POST-as-GET, against RFC 8555 §6.3. They answer `405` with `Allow`.
-   - ES256 is not supported, against §6.2's mandatory-to-implement requirement.
-   - No `revokeCert`, `keyChange`, `onlyReturnExisting`, `contact` or account deactivation.
-   - One identifier per order.
-3. **X.509.** Names are compared byte for byte, not under RFC 5280 §7.1's comparison rules. Both sides are generated by the same profile.
-4. **HTTP.** No persistence, chunking, `Expect`, trailers or pipelining. One request per connection.
+   - **Challenges.** The `http-01` challenge is **simulated**: no provisioning, and no validation by HTTP GET on port 80 (RFC 8555 §8.3). No domain control is established.
+   - **Missing POST-as-GET support.** The directory and newNonce do not accept POST-as-GET, against §6.3. They answer `405` with `Allow`. The account `orders` list answers `405`.
+   - **Algorithms.** ES256 is not supported, against §6.2's mandatory-to-implement requirement.
+   - **Omitted operations.** No `revokeCert`, `keyChange`, `onlyReturnExisting`, `contact` or account deactivation.
+   - **Orders.** One identifier per order, and only already-canonical lower-case DNS identifiers. Unknown members of newOrder and finalize payloads are refused.
+3. **X.509.**
+   - **Name comparison.** Names are compared byte for byte, not under RFC 5280 §7.1's rules.
+   - **Path validation.** Only the exact two-certificate profile, with no revocation checking (a private, ephemeral PKI) and no extension outside the profile's exact sets.
+4. **HTTP.**
+   - **Request forms.** Origin-form only. Absolute-form, which RFC 9112 §3.2.2 requires servers to accept, gets `501`.
+   - **Framing.** No chunked coding (mandatory for HTTP/1.1 recipients) and no persistence, `Expect`, trailers or pipelining. One request per connection.
+   - **Client.** It refuses 1xx responses and close-delimited bodies.
+5. **PEM.** Our client accepts only the strict LF form above.
 
 ## Deferred to phase 2
 

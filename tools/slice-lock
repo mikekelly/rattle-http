@@ -4,18 +4,15 @@
 # Run COMMAND on one 8-core slice of the shared host, at the lowest priority, holding an
 # exclusive lock on that slice so that two heavy builds never share it (CONVENTIONS.md, "Host
 # rules"). SLICE is 8-15, 16-23 or 24-31; cores 0-7 stay free for CI. Waits for the slice
-# (at most SLICE_LOCK_WAIT seconds, default 3600) and refuses to start with less than 30 GB
-# free under /home. Bazel's --jobs=8 comes from each repository's user.bazelrc.
+# (at most SLICE_LOCK_WAIT seconds, default 3600) and, once it holds the slice, refuses to start
+# with less than 30 GB free under /home. Bazel's --jobs=8 comes from each repository's
+# user.bazelrc. A Bazel server keeps the affinity of the client that started it: run
+# `bazel shutdown` before moving a worktree to another slice.
 set -euo pipefail
 slice="${1:-}"; shift || true
 case "$slice" in 8-15|16-23|24-31) ;; *) echo "usage: slice-lock {8-15|16-23|24-31} -- command..." >&2; exit 2;; esac
 [ "${1:-}" = "--" ] && shift
 [ "$#" -gt 0 ] || { echo "slice-lock: no command" >&2; exit 2; }
-free_gb=$(df -BG --output=avail /home | tail -1 | tr -dc '0-9')
-if [ "$free_gb" -lt 30 ]; then
-  echo "slice-lock: only ${free_gb} GB free under /home (need 30); expunge a finished output base first" >&2
-  exit 3
-fi
 dir="${XDG_CACHE_HOME:-$HOME/.cache}/rattle-http"
 mkdir -p "$dir"
 exec 9>"$dir/slice-$slice.lock"
@@ -23,4 +20,11 @@ if ! flock -w "${SLICE_LOCK_WAIT:-3600}" 9; then
   echo "slice-lock: slice $slice still busy after ${SLICE_LOCK_WAIT:-3600}s" >&2
   exit 4
 fi
+# Checked after locking, so that a wait cannot outlive the check. Rounded down.
+free_gb=$(( $(df -B1 --output=avail /home | tail -1 | tr -dc '0-9') / 1000000000 ))
+if [ "$free_gb" -lt 30 ]; then
+  echo "slice-lock: only ${free_gb} GB free under /home (need 30); expunge a finished output base first" >&2
+  exit 3
+fi
+export RATTLE_SLICE="$slice"
 exec nice -n 19 taskset -c "$slice" "$@"

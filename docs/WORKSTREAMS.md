@@ -1,6 +1,6 @@
 # Workstreams
 
-Frozen by Wave 0, 20 December 2026. There are seven workstreams. Each lead is an Opus 5.5 lead
+Frozen by Wave 0, 20 December 2026, **revision 2**, after Astra's Wave 0 review (REVIEWS.md W0-R1). There are seven workstreams. Each lead is an Opus 5.5 lead
 at extra-high effort, writes its own plan, has that plan reviewed by Astra before executing, and
 gets a conformance review on a fixed revision at the end. These documents are the shared
 starting point. Read them before planning: PROFILE, INTERFACES, THEOREM, ACME, MANIFEST and
@@ -9,6 +9,32 @@ CONVENTIONS.
 ## Changes affecting running workstreams
 
 Newest first. Each entry names the document, the section, and the workstreams that must act.
+
+**W0-2 (20 Dec, Wave 0 revision 2): for D.** These follow from Astra's conformance check of the
+package against `rattle-tls/docs/PLAN.md`. They are **changes**, not confirmations.
+
+1. **The seal count.** D1's limit is exactly 2^24 seals per key (sequence 0 to 2^24 − 1),
+   unchanged. PROFILE.md previously said "fewer than", and now says this. **D2 reserves the
+   last permitted seal for `close_notify`.**
+2. **KeyUpdate.** D2's outline included receiving and answering KeyUpdate. Phase 1 refuses it
+   (`unexpected_message`, a declared deviation). This is a D2 scope cut. D1's
+   `next_traffic_secret` may stay, but nothing uses it.
+3. **Twin crate names.** They are `rfc9846keys` and `rfc9846record`, not `rfc9846`
+   (CONVENTIONS.md now says so).
+4. **Planted bugs.** The nonce-offset and padding-scan plants are **mandatory** programme-wide.
+   They were optional in D1's plan.
+5. **For D2.**
+   - **CCS and SNI.** The server sends a dummy CCS after ServerHello when the client's session
+     id is non-empty. Every CCS of value 0x01 in the window is dropped. The server sends an
+     empty SNI acknowledgement in EncryptedExtensions. An absent SNI is `missing_extension`.
+   - **Finished.** Finished uses `finished_key` (HKDF-Expand-Label of the handshake traffic
+     secret) as in D1's `verify_finished`. I3 previously named the wrong key.
+   - **Entropy.** It is per role: `ClientEntropy` and `ServerEntropy`.
+   - **Cryptographic checks.** CertificateVerify and chain checks go through the `CryptoLog`
+     wrappers.
+   - **The acceptance matrix.** It is D2's first deliverable, reviewed by Astra.
+   - **OpenSSL.** The OpenSSL client sends no `signature_algorithms_cert`, so the fallback to
+     `signature_algorithms` must work.
 
 **W0-1 (20 Dec, Wave 0 freeze): for D, which is running D1 in `~/code/rattle-tls`.** Nothing in
 the frozen package changes D1's plan (`rattle-tls/docs/PLAN.md`). The following are frozen
@@ -29,24 +55,45 @@ the frozen package changes D1's plan (`rattle-tls/docs/PLAN.md`). The following 
    - ALPN `http/1.1` and SNI are required. KeyUpdate is `unexpected_message`.
 5. **Slice.** D keeps cores **16-23**. Use `rattle-http/tools/slice-lock 16-23 -- bazel …` so that the slice is never shared.
 
+## Wave 0 revision gate
+
+Astra recommended reopening Wave 0 before parallel implementation (REVIEWS.md W0-R1). The
+package now addresses its blocking findings in the documents. The following then hold.
+
+- **D1 continues** unchanged, apart from W0-2.
+- **A starts** with its abstract twin and its first deliverable, the complete transition table
+  (INTERFACES.md I4). It uses local abstract types for B's and C's results.
+- **B continues read-only design.** That covers the twins, the encoder's exact DER and the plan.
+- **F's first task is the I1 demonstrator** (INTERFACES.md I1). **No workstream implements
+  against I1 until it passes.** I1 is consumed by B's code, C's `verify_jws` and D2's
+  CertificateVerify.
+- **The first deliverables.** A's transition table, D2's TLS acceptance matrix, E's framing
+  algorithm and dispositions, and the ACME resource contracts (A and F) are each frozen in that
+  lead's plan and reviewed by Astra before code.
+
 ## Overview
 
 | WS | Repo | Scope | Provides | Consumes | Wave | Slice |
 |---|---|---|---|---|---|---|
-| **A**: ACME lifecycle | `rattle-cat` (`acme/`) | Twin and checked transition function for accounts, orders, authorizations, challenges, reservations and signing completions. The H1–H10 history invariants. | I4 | I0/I1 types; I2 `VerifiedCsr`, `PreparedCertificate`, `prepare_issue` and `assemble` (abstract in the twin, B's later) | 1 | 8-15 |
-| **B**: PKI and issuance | `rattle-pki` | Strict DER, X.509 and PKCS#10 subset twin; `verify_csr`, `prepare_issue`, `assemble`, `bootstrap`, `validate_server` and `check_enrolled` | I2 | I0/I1 | 1 (read-only design pass), 2 (build) | 24-31 |
-| **C**: JOSE and codecs | `rattle-jose`, plus a `sha256` worktree of `rattle-sha2` | SHA-256 one-shot (HACL*), base64url and PEM (Verilith `text`), bounded JSON, AKP JWK, RFC 9964 thumbprint, `verify_jws` and `sign_jws` | JOSE result (`JwsVerified`), codecs | I0/I1 | 3 | 8-15 after E's first milestone |
+| **A**: ACME lifecycle | `rattle-cat` (`acme/`) | Twin and checked transition function for accounts, orders, authorizations, challenges, reservations and signing completions. The H1–H11 history invariants, the five counters, and the complete transition table. | I4 | I0 types; I2 `VerifiedCsr`, `PreparedCertificate`, `prepare_leaf` and `assemble`, and C's `JwsVerified` (A-local abstract types, refined when B and C land) | 1 | 8-15 |
+| **B**: PKI and issuance | `rattle-pki` | Strict DER, X.509 and PKCS#10 subset twin; `build_csr`, `verify_csr`, `prepare_root`, `prepare_intermediate`, `prepare_leaf`, `assemble`, `bootstrap`, `validate_server` and `check_enrolled`. SKIs use SHA-384 (RFC 7093), so B does not depend on C. | I2 | I0/I1 (after the demonstrator) | 1 (read-only design pass), 2 (build) | 24-31 |
+| **C**: JOSE and codecs | `rattle-jose`, plus a `sha256` worktree of `rattle-sha2` | SHA-256 one-shot (HACL*), base64url and strict PEM (Verilith `text`), bounded JSON, AKP JWK, RFC 9964 thumbprint, `verify_jws` with `decode`, `sign_jws` | JOSE result (`JwsVerified`), codecs, SHA-256 for F's fingerprints | I0/I1 | 3 | 8-15, handed over from E at E's first milestone |
 | **D1**: TLS crypto substrate | `rattle-tls` | AES-256-GCM, HKDF-SHA-384 key schedule, record protection | record and schedule contracts to D2 | rattle-sha2 | 0 (**running**) | 16-23 |
 | **D2**: TLS peers | `rattle-tls` | Restricted client and server engines, negotiation, reassembly, authentication, Finished and closure | I3 (TLS), `HandshakeFacts` | D1, I1, I2 `validate_server`, rattle-x25519mlkem768 | 3 | 16-23 |
 | **E**: HTTP/1.1 | `rattle-http1` | Request and response twin, incremental engines (client and server) and serialization | I3 (HTTP) | `DnsName` (Host) | 2 | 8-15 |
-| **F**: CAT integration and evidence | `rattle-cat` (`app/`, `evidence/`, `acceptance/`) and `rattle-http/shared` | The I0/I1 crate; the harness; nonces, `authenticate` and the dispatcher; the HTTPS adapter; the `ca` and `enroll` drivers; the two-server scenario; evidence | I0, I1, I5, the HTTPS adapter | everything | 1 (shared crate, harness), then 3–4 | with A's slice; any free slice in Wave 4 |
+| **F**: CAT integration and evidence | `rattle-cat` (`app/`, `evidence/`, `acceptance/`) and `rattle-http/shared` | The I0/I1 crate and **I1 demonstrator**; the launcher and evidence; nonces, `authenticate` and the dispatcher; the signer; the HTTPS adapter and health driver; the `ca` and `enroll` drivers; trust-anchor loading; fingerprints | I0, I1, I5, the HTTPS adapter | everything | 1 (shared crate and demonstrator), then 3–4 | 8-15 with A in Wave 1. The first slice handed over in Wave 3–4. |
 
-**Concurrency.** At most three heavy builds at once.
+**Concurrency.** At most three heavy builds at once, and at most four live output bases
+programme-wide. Slices pass between leads only at recorded milestone handoffs.
 
 - Wave 1 runs two of them, A and D1, while B designs read-only.
 - Wave 2 runs three: B, D, and E once A's model milestone lands.
-- Wave 3 runs three: C, D2 and B.
-- Wave 4 is F's integration and the remaining proof work.
+- Wave 3 runs three: C on 8-15 (from E), D2 on 16-23 and B on 24-31.
+  - F's **stage-3 milestone**, authenticated ACME in memory over A, B, C and E, starts on the
+    first slice that B or C hands over.
+  - That milestone runs the original negative cases: a repeated request, a wrong account,
+    mismatched CSR names and a wrong issuer.
+- Wave 4 is F's socket-level integration and the remaining proof work.
 
 A and F share one lead and one checkout, with coordinated ownership of separate packages
 (Astra §4). D1 and D2 have one design owner and separate milestones.
@@ -55,6 +102,12 @@ A and F share one lead and one checkout, with coordinated ownership of separate 
 
 - **B before C.** B is the critical dependency: the first offline mixed chain is the
   programme's earliest real checkpoint (Astra §5), so it is not delayed behind JOSE or HTTP.
+  B needs no SHA-256, because SKIs use SHA-384. SHA-256 is needed by C's thumbprints and F's
+  fingerprints, both in Wave 3.
+- **OpenSSL first.** The OpenSSL interoperability checkpoint comes **before** extensive D2 proof
+  work (Astra W0-R1 §28). As soon as D2 has a fixed-profile handshake executable, run both
+  directions against OpenSSL 3.5.5 with the mixed chain, recorded as a measured peer
+  limitation or confirmed.
 - **D2 needs both D1 and B.** It starts when D1's M1–M4 are done and B's `validate_server`
   signature exists. Its contract can be compiled against before B's proofs close.
 
@@ -96,14 +149,18 @@ duplicate signing.
 - A Rattle `transition` proved to refine the twin.
 - H1–H10 proved over every finite input sequence of the twin.
 - A checked driver that runs the success, deny, overlapping-finalize, lost-reply, uncertain and expiry traces.
-- `VerifiedCsr`, `PreparedCertificate` and the signer are abstract parameters in the twin. In the implementation they are B's types, through `rattle_http_shared` stubs until B lands.
+- `VerifiedCsr`, `PreparedCertificate`, `JwsVerified` and the signer are abstract parameters in the twin. In the implementation they are **A-local abstract types**, never `rattle_http_shared` stubs, with a refinement obligation discharged when B and C land.
 
-**First milestone.** The twin, with H1, H5 and H8 proved, and the three acceptance traces running
-in the driver over fixtures.
+**First milestone.**
+
+- The complete transition table (INTERFACES.md I4), reviewed by Astra.
+- The twin, with H1, H5, H8 and H11 proved.
+- The three acceptance traces running in the driver over fixtures.
 
 **Phase-1 exit criteria.**
 
-- H1–H10 are proved. The refinement is proved.
+- H1–H11 are proved. The refinement is proved, including F's signer protocol refining the
+  five-counter history.
 - The mandatory plants are recorded.
 - The `badNonce` retry equivalence is proved.
 - The claims table is complete. The Astra conformance review has been run and its findings dispositioned.
@@ -126,7 +183,9 @@ that the profile and the reservation determine.
 **Scope.**
 
 - **The twin.** The DER subset twin: exact lengths, minimal encodings, every byte consumed, the signed span preserved. Then the X.509 and PKCS#10 profile twins from PROFILE.md "PKI profile".
-- **The functions.** `verify_csr`, `prepare_issue`, `assemble`, `bootstrap`, `validate_server` and `check_enrolled`, as in I2. ML-DSA goes only through I1.
+- **The functions.** `build_csr`, `verify_csr`, `prepare_root`, `prepare_intermediate`, `prepare_leaf`, `assemble`, `bootstrap`, `validate_server` and `check_enrolled`, as in I2. ML-DSA goes only through I1, after F's demonstrator passes.
+- **The proofs.** The encoding and decoding lemmas, and the issuance-to-validation round trip.
+- **The plan.** Before code, it freezes the TBS encoder's exact DER: field order, extension order, SKI by SHA-384 (RFC 7093) and CSR attribute encoding.
 
 **First milestone.**
 
@@ -242,23 +301,32 @@ issuance decision and the actual presented credential, with every remaining assu
 
 **Wave 1 scope.**
 
-- Create `rattle-http/shared` (`rattle_http_shared`) exactly per INTERFACES.md §0–I1, with its proved driver and a test that a wrapper ignoring the primitive's result is caught.
-- Keep the harness and evidence v1 in step with A's traces.
+- Create `rattle-http/shared` (`rattle_http_shared`) exactly per INTERFACES.md §0–I1, with
+  its proved driver.
+- **The I1 demonstrator gate.** The checker refuses `return true`, a verdict for a different
+  message, and an `Entry` forged outside the crate. A test also shows that a wrapper ignoring
+  the primitive's result is caught.
+- Keep the launcher, the cases and evidence v1 in step with A's traces.
 
 **Waves 3–4 scope.**
 
 - `NonceStore`, `authenticate` and the dispatcher, with "no protected action after refusal" proved.
 - The HTTPS adapter.
-- The `ca` and `enroll` drivers. The `ca` driver owns `IssuerKey`, which only `Sign` effects and bootstrap may use (I-5).
+- The `ca` and `enroll` drivers. The `ca` driver's signer owns `RootKey` and `IntermediateKey` by move, and uses them only for bootstrap and for `SignAuthorization` tokens (I-5, I-R). The drivers follow the launcher protocol in the rattle-cat README.
+- Trust-anchor loading, and SHA-256 fingerprints (from C).
 - Fault injection.
 - The documented one-command run: `acceptance/run.py --provider command`.
 
 **First milestone (already met by Wave 0).** Executable trace fixtures and evidence validation.
 
-**Phase-1 exit gate.** Three fresh runs pass, `success`, `deny` and `lost_reply`, each with
-**every** boundary B1–B14 crossed by checked code. Each run also needs:
+**Phase-1 exit gate.**
+`python3 -I acceptance/run.py --provider command --require-integration` passes the three
+fresh runs, `success`, `deny` and `lost_reply`.
 
-- **External checks.** `openssl s_client` against both servers, and `openssl verify` of the issued chain.
+- **Boundary items.** Each run has **every item that its scenario requires** (THEOREM.md,
+  "Boundaries and scenario coverage"), reported by the right process, which the launcher started
+  itself from the pinned executable.
+- **External checks.** The scenario's external checks were run by the launcher and passed.
 - **Evidence.** It validates against schema v1, with no excluded material.
 - **The final review.** A final programme-wide Astra conformance review on fixed revisions.
 

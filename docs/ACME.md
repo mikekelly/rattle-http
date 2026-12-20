@@ -1,98 +1,150 @@
 # ACME retry and refusal semantics
 
-Frozen by Wave 0, 20 December 2026. This is the observable behaviour that A's model and F's
-binding must implement and prove. It builds on Astra's review §4, RFC 8555 §§7–8 and Pebble
-`e06fce8` as a behavioural reference (MPL-2.0, read only).
+**Frozen by Wave 0, 20 December 2026, revision 2.** Revised after Astra's Wave 0 review
+(REVIEWS.md, W0-R1).
 
-## Order and authorization states (phase 1)
+This is the observable behaviour that A's model and F's binding implement and prove. It is
+based on Astra's review §4, RFC 8555 §§6–8 (with verified errata) and Pebble `e06fce8` as a
+behavioural reference (MPL-2.0, read only). A's plan freezes the complete transition table:
+input × pre-state × guard × change × effect × reply (INTERFACES.md I4).
+
+## States (phase 1)
 
 ```text
 order:  pending ──(all authz valid)──► ready ──(finalize: CSR ok)──► processing ──(commit)──► valid
            │                            │  ▲                             │
-           │ (authz invalid / expiry)   │  └──(badCSR: stays ready)      ├──(policy Deny)──────────► invalid
-           ▼                            ▼                                ├──(SignCompleted Failed)─► invalid
+           │ (authz invalid / expiry)   │  └──(badCSR: stays ready)      ├──(policy Deny / PolicyLost)──► invalid
+           ▼                            ▼                                ├──(Failed / SignNotExecuted)──► invalid
         invalid                      invalid (expiry)                    └──(Uncertain)── processing … (Reconcile)
-authz:  pending ──(challenge valid)──► valid      pending ──(challenge invalid)──► invalid
+authz:  pending ──(challenge valid)──► valid      pending ──(challenge invalid / expiry)──► invalid
 chall:  pending ──(ack {})──► processing ──(ValidateChallenge result)──► valid | invalid
 ```
 
-- **The finalize dispatch.** Phase 1 completes every effect of a finalize within one dispatch: `EvaluatePolicy`, then `PolicyResult`, then `Sign`, then `SignCompleted`, then commit. The finalize response therefore carries the final order, `valid` or `invalid`.
-  - The model still treats each effect as a separate input. That is how interleavings, such as a second finalize arriving while `processing`, are modelled and proved, and how faults are injected.
-- **Expiry.**
-  - Orders and authorizations expire 1 h after creation.
-  - An expired authorization fails H7's precondition. Finalize on an order with an expired authorization moves it to `invalid` (`unauthorized`).
-- **Challenge validation.** It runs within the acknowledgement's dispatch, so the reply to `{}` already shows `valid` or `invalid`. RFC 8555 allows asynchrony, and the client must still poll the authorization if it is `processing`.
+**Statuses.**
+
+- While a challenge is `processing`, its authorization is still `pending` (RFC 8555 §7.1.6).
+- Pending and ready orders, and pending authorizations, expire 1 h after creation and become
+  `invalid`, with `expires` set at creation.
+- `processing` and `valid` orders do not expire. A valid order's certificate stays available
+  for the issuer's lifetime.
+- Expiry is applied first in any transition, at the `now` that F sampled.
+
+**Within one dispatch.**
+
+- Phase 1 runs each finalize within one dispatch: `EvaluatePolicy`, then `PolicyResult`, then
+  `Sign`, then `SignExecuted`, then `SignCompleted`, then commit. The finalize response
+  therefore normally carries `valid` or `invalid`.
+- The model treats each of those as a separate input. That is how interleavings and faults are
+  modelled and proved.
+- Challenge validation also runs within the acknowledgement's dispatch. The client still polls
+  the authorization if the reply shows `pending`.
 
 ## Required observable outcomes
 
-| Scenario | HTTP and problem | Order afterwards | Signing | Client's correct next step |
+| Scenario | HTTP and problem | Order afterwards | Five counters (emitted / actions / successes / signatures / commits) | Client's next step |
 |---|---|---|---|---|
-| Finalize, success | `200`, order `valid` with `certificate` URL | `valid` | exactly 1 `Sign`, 1 signature, 1 commit | POST-as-GET the certificate |
-| **Finalize reply lost after commit** | (the client sees an I/O error) | `valid` | 1 / 1 / 1, unchanged by recovery | Fresh nonce (HEAD newNonce), POST-as-GET the order, then download. The certificate is **identical**. |
-| Finalize repeated while `processing` or `valid` | `403 orderNotReady` | unchanged | none | Poll the order |
-| Finalize on `pending` (authorizations not done) | `403 orderNotReady` | `pending` | none | Complete the challenge, then poll |
-| CSR names ≠ order identifiers, CSR key = an account or issuer key, bad CSR signature, CA or other extension requested, malformed DER | `400 badCSR` (the evidence records the `CsrError` kind) | **stays `ready`** | none | Fix the CSR and finalize again |
-| Challenge denied (`AlwaysInvalid`) | the ack reply shows challenge `invalid`, error `unauthorized` | authz `invalid`, order `invalid` | none | New order |
-| Issuance policy denies | `403 unauthorized`, `detail` = "issuance policy denied" | `invalid`, with `error` set | **none** (H8) | Final for this order. A new order gets the same decision from a denying policy. |
-| Signing fails definitely (`SignError`) | `500 serverInternal` | `invalid` | 1 `Sign`, 0 signatures, 0 commits | New order |
-| Signing outcome uncertain | `500 serverInternal` | stays `processing` (H4) | 1 `Sign`, then no more signing for this order, ever | Poll. The order stays `processing` until an operator `Reconcile`. Phase 1 exercises `Reconcile` only in the model's tests. |
-| JWS bad (signature, `url`, `alg`, header members) | `400 malformed` or `401 unauthorized` (bad signature), with a fresh nonce | unchanged | none | — |
-| Nonce unknown or reused | `400 badNonce`, with a fresh `Replay-Nonce` | unchanged | none | Retry the **same logical request** with the new nonce |
-| `kid` unknown, or the account does not own the resource | `401 accountDoesNotExist` / `403 unauthorized` | unchanged | none | — |
-| POST-as-GET on directory or newNonce | `405` with `Allow` (deviation from §6.3) | — | — | Use GET or HEAD |
+| Finalize, success | `200`, order `valid` with `certificate` URL | `valid` | 1/1/1/1/1 | POST-as-GET the certificate |
+| **Finalize reply lost after commit** | (the client sees an I/O error) | `valid` | 1/1/1/1/1, unchanged by recovery | Fresh nonce (HEAD newNonce), POST-as-GET the order, then the certificate. Identical DER. **Never another finalize.** |
+| Finalize while `processing` or `valid` | `403 orderNotReady` | unchanged | unchanged | Poll the order |
+| Finalize on `pending` | `403 orderNotReady` | `pending` | 0 | Complete the challenge, then poll |
+| CSR names ≠ order identifiers, prohibited key, bad CSR signature, extension requested, malformed DER, CSR DER ≠ the finalize payload's | `400 badCSR` (the evidence records the `CsrError` kind) | **stays `ready`** | 0 | Fix the CSR and finalize again |
+| Challenge result invalid (`AlwaysInvalid`) | the ack reply shows challenge `invalid` with error `unauthorized`. The authorization and order become `invalid`. | `invalid` | 0 | New order |
+| Issuance policy denies | `403 unauthorized`, `detail` "issuance policy denied" | `invalid` with `error` | 0/0/0/0/0 (H8) | Final for this order |
+| Policy result lost (`before_reservation`) | `500 serverInternal` | `invalid` | 0, no serial | New order |
+| Sign token not executed (`after_reservation`) | `500 serverInternal` | `invalid` | 1/0/0/0/0, serial burned | New order |
+| Signing fails definitely (`SignError`) | `500 serverInternal` | `invalid` | 1/1/0/0/0 | New order |
+| Signing outcome uncertain (`after_signing`) | `500 serverInternal` | stays `processing` (H4) | 1/1/1/0/0 (F's signer record shows the success) | Poll. It resolves only by an operator `Reconcile(FoundSignature)`, which brings `signatures` and `commits` to 1. `NotSigned` is refused because `SignExecuted` was recorded. |
 
-**Retry with a new nonce preserves the logical operation.** Retrying an idempotent operation
-after `badNonce` gives the same effect as one success. Those operations are POST-as-GET, the
-challenge acknowledgement on an already-acknowledged challenge, and finalize, which is guarded
-by H10. The model proves that a sequence `request(n1) → badNonce → request(n2)` reaches the same
-state as `request(n2)` alone.
+### Request errors, in dispatch order
+
+The first check that fails decides the response. Every row carries a fresh `Replay-Nonce`.
+
+| # | Check (owner) | Failure response |
+|---|---|---|
+| 1 | Method allowed on the route (F). Resources that need authentication refuse GET. | `405` with `Allow` (`malformed` problem for ACME resources) |
+| 2 | `Content-Type: application/jose+json` (F) | `415` |
+| 3 | Body within limits (F) | `413` |
+| 4 | Bounded parse of the protected header (F, through C's decoder) | `400 malformed`. No nonce identified. |
+| 5 | **Nonce invalidated now** (F). Unknown or already used. A malformed base64url nonce. | `400 badNonce`, with a fresh usable nonce. A malformed nonce is `400 malformed`. |
+| 6 | `alg` is `ML-DSA-65` (C) | `400 badSignatureAlgorithm`, with `algorithms: ["ML-DSA-65"]` |
+| 7 | `jwk` is a valid AKP ML-DSA-65 public key (C) | `400 badPublicKey` |
+| 8 | Header and envelope well-formed, with exactly one of `jwk` or `kid` (C) | `400 malformed` |
+| 9 | Protected `url` equals the advertised URL exactly (C) | `401 unauthorized`, with `WWW-Authenticate: ACME` per RFC 9110 §11.6.1 / §15.5.2 |
+| 10 | `kid` resolves to an existing account (F) | `400 accountDoesNotExist` |
+| 11 | Signature verifies (C, through I1) | `401 unauthorized` (with `WWW-Authenticate`) |
+| 12 | Typed payload decode: POST-as-GET is empty, an ack is exactly `{}`, unknown members are refused except where RFC 8555 says to ignore them (F) | `400 malformed` |
+| 13 | The principal owns the resource, checked before any status is disclosed (A, H9) | `403 unauthorized` (`404` for an unknown resource id) |
+| 14 | A known `jwk` on newAccount | `200` with the existing account URL in `Location`. Submitted account fields are ignored (RFC 8555 §7.3.1). |
+
+**Unknown members.** Phase 1 refuses unknown members in newOrder and finalize payloads. It
+ignores the fields of a newAccount with a known key, and the members of a challenge response
+object, as RFC 8555 §7.3.1 and §7.5.1 require.
+
+**Retry after `badNonce`.** A retry of the **same logical request** with the nonce from the
+`badNonce` response has the same lifecycle effect as a first-time success. A proves this over
+its model, with nonces outside the model. Equivalence is stated on the **lifecycle projection**
+of the state (accounts, orders, authorizations, challenges, reservations, store and counters),
+at the same `now`, or a later `now` before any expiry boundary. F proves the nonce side. The
+client always uses the nonce from the latest response.
 
 ## newOrder is not idempotent
 
-Each `newOrder` creates a new order, as in Pebble (`pebble/README.md`, "Order Reuse": Pebble does
-not reuse orders). RFC 8555 permits reuse but does not require it, and Boulder reuses
-`pending`/`ready` orders. Phase 1 promises **no** idempotency for newOrder.
+Each `newOrder` creates a new order, as in Pebble (`pebble/README.md`, "Order Reuse"). RFC 8555
+permits reuse, and Boulder reuses `pending` and `ready` orders. Phase 1 promises **no**
+idempotency.
 
-- A client that loses a newOrder reply creates another. The orphan order is never finalized,
-  expires, and has no signing.
-- The acceptance cases must not assume that a newOrder retry returns the same order, and the
-  harness flags any `orders_created > orders_finalized + 1` as a warning, not a failure.
-- Idempotent newOrder would need a separately specified mechanism, such as a client-supplied
-  key, and its own state model. It is deferred.
+- A lost newOrder reply leads the client to create another order. The orphan is never finalized
+  and expires.
+- Acceptance cases never assume reuse. The harness warns, without failing, when
+  `orders_created > orders_finalized + 1`.
 
-newAccount *is* idempotent on the key. A second newAccount with a known `jwk` returns `200` and
-the existing account (RFC 8555 §7.3.1).
+newAccount *is* idempotent on the key (§7.3.1).
 
 ## Failure injection points
 
-F's driver accepts `--inject POINT[:ACTION]`. The model's test suite enumerates every point
-for every operation. Only `response_delivery` after commit must recover successfully in
-phase 1. Every other point must fail closed, with the counters stated.
+F's `ca` driver accepts `--inject POINT`. Each point is a **fault input between atomic
+transitions**, never a point inside one. A's tests enumerate every point for every operation.
+Only `response_delivery` must recover in phase 1. Every other point must fail closed with the
+counters shown.
 
-| Point | Where | Expected (finalize) |
+| Point | Fault input or action | Expected for finalize (counters as above) |
 |---|---|---|
-| `before_authenticate` | after HTTP parse, before JWS checks | no state change, nonce not consumed |
-| `after_nonce_consume` | after the nonce is consumed, before the transition | no state change. The client's retry gets `badNonce` and then succeeds with a fresh nonce. |
-| `before_reservation` | after `PolicyResult(Approve)`, before the serial is allocated | order `invalid` (`serverInternal`). 0 / 0 / 0. No serial consumed. |
-| `after_reservation` | serial allocated, `Sign` effect not executed | `SignCompleted(Failed)`, so `invalid`. 0 / 0 / 0, since `sign_actions` counts executed `Sign` effects. The serial is burned, never reused. |
-| `after_signing` | the signature is returned, completion not delivered | `SignCompleted(Uncertain)`, so `processing`. 1 / 0 / 0. Never re-signed. |
-| `after_commit` | committed, reply not yet produced | the reply is generated from the committed state. 1 / 1 / 1. |
-| `response_delivery` | reply produced, connection dropped before the bytes are sent | **T5-lost**: the client polls and recovers the identical certificate. 1 / 1 / 1. |
-| `challenge_validation` | ValidateChallenge returns invalid | authz and order `invalid` |
+| `before_authenticate` | the request is dropped after HTTP parse | no state change. The nonce is not invalidated. |
+| `after_nonce_invalidate` | dropped after step 5 | no lifecycle change. A retry with the old nonce gets `badNonce`, then succeeds with the fresh one. |
+| `before_reservation` | `PolicyLost(op)` | `invalid`, 0/0/0/0/0, no serial |
+| `after_reservation` | `SignNotExecuted(op)`: the token is dropped | `invalid`, 1/0/0/0/0, serial burned |
+| `after_signing` | the signature was produced, then `SignCompleted(op, Uncertain)` | `processing`, 1/1/1/0/0 |
+| `response_delivery` | the reply was produced after commit, and the connection is closed before it is written | **T5-lost**, 1/1/1/1/1 |
+| `challenge_validation` | `ChallengeResult(…, Invalid)` | authorization and order `invalid` |
 
-**Counters, exactly.**
+## Nonces
 
-- `sign_actions` counts `Sign` effects that the signer **executed**, meaning `sign_tbs` was called.
-- `signatures` counts `Signed` completions accepted.
-- `commits` counts certificates stored.
-
-The model also keeps `sign_effects_emitted`. Over every trace it proves `sign_actions ≤ sign_effects_emitted ≤ 1` for each order.
-
-## Nonce rules
-
-- **Format.** 16 bytes from `OsEntropy`, base64url, 22 characters.
-- **Lifetime.** Single use: `consume` is atomic, and the server is the one serialized state owner in phase 1.
+- **Format.** 16 bytes from `OsEntropy`, base64url, 22 characters. Freshness is a probabilistic
+  premise under A-ENT.
+- **Lifetime.**
+  - A nonce is **invalidated as soon as it is read** from a parseable protected header, whether
+    or not the request later fails (RFC 8555 §6.5).
+  - At most 1,024 nonces are outstanding, oldest evicted first.
+  - A bounded record of recently invalidated nonces is kept. Unknown means `badNonce`.
 - **Where nonces are issued.**
-  - Every response to a POST, success or error, carries exactly one fresh nonce. So do HEAD and GET newNonce.
-  - Responses to GET directory carry none.
-  - The response hook is applied in the dispatcher's one finalization path, so early refusals carry a nonce too (Astra §8).
+  - Every response to a POST carries exactly one fresh nonce, success or error. So do HEAD
+    (200) and GET (204) newNonce.
+  - GET directory carries none.
+  - The response hook is in the dispatcher's one finalization path, so early refusals carry one
+    too.
+
+## Resources and representations
+
+A's and F's plans freeze the typed request and response contracts, with canonical examples.
+These must include the following:
+
+- **The account object.** `status`, and an `orders` URL. The orders list is an omission in phase 1: its URL is advertised and returns `405`.
+- **Order creation.** `Location` on newOrder.
+- **The order object.** `status`, `expires`, the immutable `identifiers` and `authorizations` arrays, `finalize`, `certificate` and `error`.
+- **The authorization object.** `identifier`, `status`, `expires` and `challenges`.
+- **The challenge object.** `type`, `url`, `status`, `token`, `validated` and `error`.
+- **Links.** `Link: <directory>;rel="index"` on responses, and `rel="up"` from a challenge to its authorization.
+- **Media types.** `application/json`, `application/problem+json` and `application/pem-certificate-chain`.
+- **Client behaviour.** The client sends a `User-Agent` (RFC 8555 §6.1). The client also checks that its CSR key is not its account key (§11.1).
+
+PROFILE.md's deviation list names every omission of mandatory behaviour.

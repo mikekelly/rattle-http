@@ -5,8 +5,16 @@ or executed on this host. Checkouts are under `/home/ubuntu/code/rattle-http-ref
 
 ## Release boundary
 
-Every programme repository is MIT (Copyright (c) 2026 Mike Kelly), as the crypto repositories
-are. A file may enter a **releasable tree** only if one of these holds:
+**Original programme work** is MIT (Copyright (c) 2026 Mike Kelly), as the crypto repositories
+are. **Third-party material** keeps its own licence. A repository is therefore a mixed-licence
+distribution, and every third-party file is identified as such.
+
+- **Apache-2.0 material.** It keeps its obligations (§4): the licence text, the applicable NOTICE
+  content, and prominent change markings on modified files. A notice line alone is not enough.
+  rattle-sha2's NOTICE is the model.
+- **MIT material.** It keeps its full copyright and permission notice.
+
+A file may enter a **releasable tree** only if one of these holds:
 
 - It is written here.
 - It is copied or ported from a donor whose licence permits MIT redistribution, and recorded in
@@ -44,14 +52,14 @@ the Verus proofs are re-proved in AnTT. Trust statements are read at the pin:
 
 | Verilith path (`crates/…`) | Licence | Target | Excluded |
 |---|---|---|---|
-| `aes/src` spec and scalar AES-256 and GCM | MIT OR Apache-2.0 | rattle-tls (D1), as the specification and algebraic decomposition | the AVX/AES-NI/CLMUL dispatch and the instruction model (`TRUST.md:11–45`) |
+| `aes/src/spec.rs`, and `simd/src/aes.rs` as a **reference copy** (unchanged, under `third_party/verilith/` with the licence, for reading its round transformations, as D1's plan does) | MIT OR Apache-2.0 | rattle-tls (D1), for the specification and algebraic decomposition. The twin transliterates the decomposition, not the text. | **ports** of the AVX/AES-NI/CLMUL dispatch and the instruction model (`TRUST.md:11–45`). A reference copy is not a port, and is never built. |
 | `tls/src/{spec*,keys,record,protect,hello,negotiate,messages,client_hs,server,server_auth,stream}.rs` | MIT OR Apache-2.0 | rattle-tls (D2) design and proof structure. RFC 8446 is the donor's twin, so the RFC 9846 delta goes in `SPEC-REVIEW.md`. | `ech*`, `quic*`, `antireplay`, `seen`, tickets, PSK, 0-RTT, client certs, and its aws-lc crypto trust boundary, which I1 calls replace |
 | `x509/src/{der,cert,ext,time}.rs` and its spec | MIT OR Apache-2.0 | rattle-pki (B). The exact-parser equivalence (`x509/README.md:121–148`) is the semantic target. | `x509/mbedtls/` (an mbedTLS patch; Apache-2.0 OR GPL-2.0+ context) and `bench/data`/`fuzz/seeds` (third-party certificates) |
-| `text/src/base64/{spec,scalar}.rs` | MIT OR Apache-2.0 | rattle-jose (C): base64url unpadded and canonical, and PEM base64 | `text/src/base64/avx2.rs`, `forgiving.rs`, and the `text` Unicode tables (Unicode-3.0) |
-| `json/src/{parser,spec,write}.rs`, the scalar string, escape and UTF-8 parts only | MIT OR Apache-2.0 | rattle-jose (C): the bounded JSON subset | `json/src/ffi.rs` (cJSON-derived, its MIT notice) and `json/include/`, `tests/c/` (cJSON); the tape parser, SIMD and number conversion |
-| `http/src/{spec,rfc,parse,framing,stream,stream_proof}.rs` | MIT OR Apache-2.0 (the crate's `AND MIT` is llhttp compat) | rattle-http1 (E) | `http/compat/llhttp/` (llhttp, MIT, separate notice) and `include/picohttpparser.h` |
+| `text/src/base64/{spec,scalar,tables}.rs`, and the `core` primitives that `scalar.rs:4–6` uses, each recorded | MIT OR Apache-2.0. The crate's `AND Unicode-3.0` covers only the Unicode tables, which are excluded. | rattle-jose (C): base64url unpadded and canonical, and PEM base64 | `text/src/base64/avx2.rs`, `forgiving.rs`, and `text/src/{unicode,idna}/tables.rs` (Unicode-3.0) |
+| `json/src/{parser,spec,write}.rs`, the scalar string, escape and UTF-8 parts only | `(MIT OR Apache-2.0) AND MIT` (`crates/json/Cargo.toml:6`). The extra MIT is cJSON's, in the excluded files. | rattle-jose (C): the bounded JSON subset | `json/src/ffi.rs` (cJSON-derived, its MIT notice) and `json/include/`, `tests/c/` (cJSON); the tape parser, SIMD and number conversion |
+| `http/src/{spec,rfc,parse,framing,stream,stream_proof}.rs` | MIT OR Apache-2.0 (`crates/http/Cargo.toml:7`) | rattle-http1 (E) | `http/compat/llhttp/` (llhttp, MIT, separate notice) and `include/picohttpparser.h` |
 | `server/src/{conn,out,persist,respond}.rs` | MIT OR Apache-2.0 | design reference for F's adapter and E's engines | its unverified orchestration (`server/README.md`, `TRUST.md`) |
-| `sha2` | MIT OR Apache-2.0 | **not used.** SHA-256 comes from HACL* via rattle-sha2's existing `third_party/libcrux/sha2-hacl.rs`. | — |
+| `sha2` | MIT OR Apache-2.0 | **not used.** SHA-256 comes from HACL* via rattle-sha2's existing `third_party/libcrux/sha2-hacl.rs` (Apache-2.0, Cryspen libcrux, generated from HACL*). It is recorded and noticed exactly as rattle-sha2 already does for SHA-384/512, with change markings. | — |
 
 A lead who ports a Verilith file records it in that repository's `SOURCES.md` with the path, the
 blob hash at `8dd0ab8`, the licence, and any `THIRD-PARTY.md` exception that it touches, which
@@ -61,9 +69,9 @@ must be none. The `NOTICE` reproduces Verilith's MIT notice.
 
 | Source | Licence | Use |
 |---|---|---|
-| NIST CAVP (AES-GCM) and ACVP (ML-DSA, SHA-2) | US Government work, public domain | D1 and wrapper tests. Already pinned in rattle-tls and the crypto repos. |
+| NIST CAVP (AES-GCM) and ACVP (ML-DSA, SHA-2) | US Government work, not subject to copyright in the US. Rights elsewhere and the ACVP-Server notice apply, recorded as rattle-sha2's NOTICE does. It is **not** recorded as "public domain". | D1 and wrapper tests. Already pinned in rattle-tls and the crypto repos. |
 | Wycheproof (AES-GCM, ML-DSA) | Apache-2.0 | Same |
-| RFC test vectors and examples (RFC 4648, RFC 7638, RFC 9964 appendices, RFC 8448-style traces) | IETF Trust (code components under the Revised BSD licence) | Known-answer theorems |
+| RFC test vectors and examples (RFC 4648, RFC 7638, RFC 9964 appendices, RFC 8448-style traces) | IETF Trust Legal Provisions. Code components are under Revised BSD, with its notice. Other extracts follow the TLP's terms, recorded **per document** with what was extracted. | Known-answer theorems |
 | The Illustrated TLS 1.3 (`tls13.xargs.org`) | MIT | D1's key-schedule vectors (already in rattle-tls) |
 | Generated fixtures (OpenSSL 3.5.5, Python) | written here | rattle-cat fixtures. Each fixture file says how it was generated. |
 
