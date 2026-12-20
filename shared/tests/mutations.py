@@ -6,7 +6,7 @@
 Each replacement must match exactly once, or nothing is written. To measure a bug as
 docs/PROOFS.md does: apply it, then run
 `bazel build //rattle_http_shared //consumer:shared_demo //cli:demo` through the slice lock. Each
-bug but 8a and 8b must fail that build: with a compiler diagnostic (6a to 6c) or a proof that
+bug but 8a and 8b must fail that build: with a compiler diagnostic (6a to 6f) or a proof that
 does not check (the rest). Bugs 8a and 8b must build, and tests/vectors.py must then fail on
 the new executable: they plant the reviewed bridge H-WRAP-*, which no proof covers. For bugs 7a
 and 7b, which the proofs refuse, the tests are measured as well: add `proved = False,` to the
@@ -90,6 +90,14 @@ BUGS = {
              "    let ok = sig::verify_csr_sig(&mut op.log, pk, cri, sig);\n"
              "    match op.log.entries.last_mut() {\n        Some(last) => last.ok = true,\n        None => {}\n    }\n"
              "    ok\n}")]),
+    "6d": ("the consumer reads a role key's seed",
+           [(CONSUMER, "    sig::sign_csr(&mut op.log, k, cri, rnd)\n}",
+             "    let _ = k.seed;\n    sig::sign_csr(&mut op.log, k, cri, rnd)\n}")]),
+    "6e": ("the consumer makes an Rnd32 of its choosing",
+           [(CONSUMER, "    sig::sign_csr(&mut op.log, k, cri, rnd)\n}",
+             "    let _ = rnd;\n    sig::sign_csr(&mut op.log, k, cri, Rnd32([0u8; 32]))\n}")]),
+    "6f": ("a key of the wrong role: the CSR signed with an account key",
+           [(CONSUMER, "pub fn sign(op: &mut Operation, k: &TlsLeafKey,", "pub fn sign(op: &mut Operation, k: &rattle_http_shared::keys::AccountKey,")]),
     "7a": ("`verify_csr_sig` without its check of LOG_LIMIT",
            [(SIG, "    if is_full(log) {\n        return false;\n    }\n    let message = copy(cri);\n",
              "    let message = copy(cri);\n")]),
