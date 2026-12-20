@@ -286,3 +286,15 @@ entry) and SHA-256 conforming (recommends promoting H-SHA256 for the bounded one
 **Disposition:** rattle-jose `docs/REVIEWS.md` ("C-R2"): findings 1, 2, 4–11 fixed in
 rattle-jose; finding 3 proposed as **C-CR4** and finding 10 as **C-CR3 / D-J1** (WORKSTREAMS.md,
 `0da3bdb`). **Not re-reviewed.**
+
+## C-R3: Astra 6.3 (high), narrow re-review of rattle-jose (workstream C), run by the orchestrator
+
+**What was reviewed.** rattle-jose `cae79a7`, rattle-sha2 `sha256` `cd39a31`, scoped to C-R2's
+blockers and fixes; logs in `/home/ubuntu/code/rattle/logs/astra-jose-conformance-r3/`.
+**Verdict:** "Conforms with changes". The one blocking change (a mandatory M3 plant that reaches
+acceptance with both `jwk` and `kid`) is made as **M3b**, measured in a disposable worktree:
+refused by the proof (`key_ref` goal `returns`) and by `tests/jws.py` (4 failures). The
+non-blocking corrections (the `jwk-extra` premises, plant bookkeeping, evidence counts and
+reproduction, D-J1 as frozen, 17 direct whole-body KATs) are made. **Disposition:** rattle-jose
+`docs/REVIEWS.md` ("C-R3"), commits `fb32517`, `890a3e6`, `ff76859` and the record commit. The
+driver is unchanged (josecli `abaf3354…`).
