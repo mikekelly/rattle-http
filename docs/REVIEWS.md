@@ -203,3 +203,19 @@ Change requests: A-CR1 (counter reading; Astra recommends approval), A-CR2 (vali
 do not expire), A-CR3 (the orders list is implemented), and A's acknowledgement of B-CR1, B-CR4,
 B-CR5 and B-CR6, in WORKSTREAMS.md. **Not re-reviewed:** revision 3 has had no third Astra pass;
 A0 is not yet released, and A-CR1 needs the orchestrator.
+
+**A-R3 (17:51–17:55 UTC, `/home/ubuntu/code/rattle/logs/astra-cat-plan-r3/`), on `rattle-cat@7ee3dee`:
+"A0 not released"**, with narrower blockers: the plan's table lagged twin revision 3, two
+implementation plants did not exercise their behaviour, the injection matrix was incomplete, and
+some contracts overstated what is frozen. A-R2's counter, effect, law and refinement-domain
+findings are resolved; no reachable duplicate issuance, successful finalize before commit, or
+denial-generated signing effect was found. Disposition: rattle-cat `docs/PLAN.md` revision 4
+(`61af617`) and rattle-cat `docs/REVIEWS.md` "A-R3".
+
+## F-R1: Astra 6.3 (high), conformance review of `shared/` (the I1 crate)
+
+**What was reviewed.** `rattle-http@edd4e79` (shared code as at `406fc52`). **The run:**
+`/home/ubuntu/code/rattle/logs/astra-shared-review/`, read-only. **Verdict:** "conforms with
+changes": the wrappers are sound against I1 and H-WRAP-* hold as written; unconditional sign-off on
+F-I1-GATE withheld for three evidence gaps (B1–B3). **Disposition:** all findings fixed at
+`fbe939b`, rebuilt and retested by the A/F lead (WORKSTREAMS.md F-I1-GATE); S5 filed as F-CR5.
