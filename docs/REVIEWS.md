@@ -232,3 +232,22 @@ scoped to A-R4's release conditions and the orphan-order fix: "A0 released with 
 three focused conditions were applied in rattle-cat `0b5125c` (wording and residual claims) and
 `fda4642` (order policy agrees with finalize; orphan records carry no effects). **A0 released**
 (WORKSTREAMS.md). Recorded in rattle-cat `docs/REVIEWS.md` "A-R5".
+
+## E-R2: Astra 6.3 (high), conformance review of rattle-http1 (workstream E)
+
+**What was reviewed.** `rattle-http1@f9e240f` against PROFILE revision 5, INTERFACES I3 with
+CR-1, WORKSTREAMS E, CONVENTIONS and THEOREM I-2. **The run:**
+`/home/ubuntu/code/rattle/logs/astra-http1-conformance/`, read-only `codex exec`.
+
+**Verdict:** "Not conformant for phase-1 sign-off at `f9e240f`": four blocking items, with the core
+framing, ownership strategy, suffix preservation and Input partition results "sound on review".
+**Disposition** (rattle-http1 `docs/REVIEWS.md`, "E-R2"; final revision `3c13fa5`): B1 (HEAD and
+205 Content-Length on sending) fixed in the twin and encoder; B2 the theorem and known-answer crates
+are public and checked in the driver's verdict; B3 errors never dispatch for every event class and
+any trace (at most one dispatch, of the request the consumed bytes parse to; nothing after a Fail);
+B4 the I-2 bridge from a successful submit through acknowledgements to delivery iff
+`parse_response` of the request's method completes, also interleaved. Should-fix items fixed
+(date names, outgoing TE/Trailer/Connection rules both ways, client Transfer-Encoding
+classification, a 253-byte host bound, T-BOUND proved, Connection separation implemented), except
+S6, proposed as **E-CR4** (WORKSTREAMS.md). A focused Astra re-review of the dispositions is
+recorded in rattle-http1 `docs/REVIEWS.md`.
