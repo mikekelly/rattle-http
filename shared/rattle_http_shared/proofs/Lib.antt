@@ -1,0 +1,19 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use auto
+from std.List use append-nil, append_assoc
+from Rattle.rattle_http_shared.crate.needs use sig-tls_cv_message-loop-b-init-goal
+from native.List use replicate
+from RattleGenerated.Prelude use List, [], ℕ, ◌++◌, ◌∷◌, ◌≡◌
+from std.Path use refl
+
+-- 0x20 × 64, by the kernel's evaluation.
+pub sixty_four_spaces : replicate {A = ℕ} 64 32 ≡ [ 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32 ]
+unfolding replicate
+sixty_four_spaces = refl
+
+pub ruleset default_tactic = (auto, append-nil, append_assoc)
+
+pub sig-tls_cv_message-loop-b-init {𝓁} : sig-tls_cv_message-loop-b-init-goal {𝓁}
+sig-tls_cv_message-loop-b-init known = grind (sixty_four_spaces)

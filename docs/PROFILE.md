@@ -1,6 +1,6 @@
 # Phase-1 profile
 
-Frozen by Wave 0, 20 December 2026, **revision 3**. Revision 2 followed Astra's Wave 0 review (REVIEWS.md W0-R1) and changed CCS and SNI, the DNS rules, the size table, the deviations, the HTTP dispositions and PEM. Revision 3 followed its re-review (W0-R2) and covers reserved names, the bootstrap pin, serial length, the request-target limit and challenge responses. This is the one profile that every phase-1 run uses: the
+Frozen by Wave 0, 20 December 2026, **revision 4** (W0-D2-1: TLS deviations D-T1–D-T9 and deviation identifiers; per-operation `CryptoLog` limit). Revision 2 followed Astra's Wave 0 review (REVIEWS.md W0-R1) and changed CCS and SNI, the DNS rules, the size table, the deviations, the HTTP dispositions and PEM. Revision 3 followed its re-review (W0-R2) and covers reserved names, the bootstrap pin, serial length, the request-target limit and challenge responses. This is the one profile that every phase-1 run uses: the
 TLS, ACME, JOSE, PKI and HTTP choices, and the size limits. A change goes through
 [CONVENTIONS.md, "Changing a frozen document"](CONVENTIONS.md#changing-a-frozen-document).
 
@@ -39,7 +39,7 @@ column. Each TLS twin cites the RFC 9846 section that it follows.
 | KeyShare values must not be reused between connections | Every connection draws fresh key-share entropy (I3 `ClientEntropy` and `ServerEntropy`, consumed once by move) |
 | Key update before the usage limits is now a MUST, and the limits' scope is clarified | The sender refuses to seal record 2^24 under one key (below AES-GCM's 2^24.5) and closes the connection, since phase 1 has no KeyUpdate. The receiver enforces no limit (§5.5: SHOULD NOT). |
 | The number of KeyUpdates is limited | Phase 1 sends none. Receiving one is a [deviation](#deviations-from-the-standards). |
-| Clients must ignore NewSessionTicket if they do not support resumption | The client discards NewSessionTicket. The server never sends one. |
+| Clients must ignore NewSessionTicket if they do not support resumption | The client discards NewSessionTicket, within D-T8's handshake-body cap. The server never sends one. |
 | close_notify is back at level warning; on user_canceled, close_notify must still be sent and user_canceled should be ignored | Both peers send `close_notify` (warning) before closing their write side (§6.1) |
 | New `general_error` alert | May be sent for internal failures that no other alert names |
 | Corrected length bounds (CertificateRequest, ClientHello, NewSessionTicket extensions) | The parsers follow RFC 9846's bounds |
@@ -59,7 +59,7 @@ column. Each TLS twin cites the RFC 9846 section that it follows.
 | ALPN | `application_layer_protocol_negotiation` = ["http/1.1"]. The client requires the server to select it. | Requires "http/1.1" in the offer and selects it. Otherwise it sends `no_application_protocol`. |
 | SNI | `server_name` = one `host_name`, the expected DNS name | Requires one `host_name` equal to its configured name after `dns_name_from_wire` (`cat.test` or `example.test`). An absent SNI gets `missing_extension`, and an unacceptable name gets `unrecognized_name`. The server sends an **empty `server_name` in EncryptedExtensions**, since SNI decides acceptance (RFC 6066 §3). |
 | Session ID | `legacy_session_id` empty, and no middlebox-compatibility mode | Echoes the client's `legacy_session_id` (0 to 32 bytes). If it is non-empty, the server sends one dummy `change_cipher_spec` record immediately after ServerHello (RFC 9846 Appendix E.4). OpenSSL clients send a 32-byte id. |
-| PSK, resumption, 0-RTT, tickets | No `pre_shared_key`, `psk_key_exchange_modes` or `early_data`. NewSessionTicket is discarded. | Refuses a `pre_shared_key` or `early_data` offer (`illegal_parameter`). Never sends NewSessionTicket. |
+| PSK, resumption, 0-RTT, tickets | No `pre_shared_key`, `psk_key_exchange_modes` or `early_data`. NewSessionTicket is discarded. | Refuses a `pre_shared_key` or `early_data` offer (`illegal_parameter`) after §9.2's structural and presence checks (D-T4, D-T5). Never sends NewSessionTicket. |
 | Client authentication | None. ACME authenticates accounts by JWS, not by TLS. | Never sends CertificateRequest |
 | Server certificate list | Exactly two entries: [leaf, issuing intermediate]. Empty `certificate_request_context`. No per-entry extensions. | Sends exactly [leaf, intermediate] and never the root |
 | Trust anchor | One root certificate per run, supplied before the first connection | n/a |
@@ -262,7 +262,7 @@ truncation.
 | TLSPlaintext fragment | 2^14 = 16,384 B | 16,384 | — | `record_overflow` | D1 |
 | TLSCiphertext received | 2^14 + 256 = 16,640 B | 16,401 | — | `record_overflow`, before decryption | D1 |
 | Seals per traffic key | 2^24 (sequence 0 to 2^24 − 1) | < 100 per connection | — | `KeyLimit`, so close | D1, D2 |
-| Handshake message body | 32,772 B | 16,398 (Certificate: 4 + 16,394) | 14,473 | `decode_error` / `record_overflow` | D2 |
+| Handshake message body | 32,772 B (D-T8) | 16,398 (Certificate: 4 + 16,394) | 14,473 | `decode_error` / `record_overflow` | D2 |
 | `certificate_list` | 32,768 B | 16,394 (2 × (3 + 8,192 + 2)) | 14,469 | `decode_error` | D2 |
 | Handshake reassembly storage | 32,776 B (one message and its header) | — | — | `unexpected_message` | D2 |
 | TLS pending output (per connection) | 49,920 B (3 full records) | — | — | the engine stops accepting `AppSend` | D2 |
@@ -286,7 +286,7 @@ truncation.
 | Replay-Nonce | exactly 22 base64url characters | 22 | — | `malformed` | F |
 | Outstanding / recently-invalidated nonces | 1,024 / 4,096 | < 20 | — | oldest evicted | F |
 | Accounts / orders / outstanding operations (per CA) | 64 / 256 / 16 | 1 / 1–2 / 1 | — | `500 serverInternal`, recorded | A, F |
-| `CryptoLog` entries (per process) | 4,096 | < 200 | — | wrappers fail closed | F |
+| `CryptoLog` entries (per operation) | 256 (`LOG_LIMIT`) | < 200 | — | wrappers fail closed | F |
 | Retained transitions and HTTP records (evidence) | 256 each | < 40 | — | the run fails (`aborted`) | F |
 | Evidence file | 1 MiB | < 64 KiB | — | the run fails | F |
 
@@ -326,25 +326,34 @@ serials where the profile allows at most 9 octets, and SKIs follow OpenSSL's def
 
 Each one is declared in the evidence's `run.profile.deviations` record and in the claims tables.
 
-1. **TLS.**
-   - No HelloRetryRequest, and therefore no cookie support. A ClientHello without an acceptable share fails with `handshake_failure`.
-   - No KeyUpdate. Receiving one is `unexpected_message`, against RFC 9846 §4.7.3.
-   - Only one suite, one group and one scheme for each use, against §9.1's mandatory-to-implement list.
-   - No client authentication. No tickets: the client ignores NewSessionTicket, which is permitted.
+1. **TLS** (identifiers D-T1–D-T9, as recorded in the evidence; RFC 9846 sections).
+
+   | ID | Deviation |
+   |---|---|
+   | D-T1 | No HelloRetryRequest, so no cookie support. The server refuses a ClientHello without an acceptable share (`handshake_failure`; an absent `key_share` is `missing_extension` under §9.2, which is not a deviation). The client refuses a first HelloRetryRequest outright (`unexpected_message`) without §4.2.4's processing. |
+   | D-T2 | No KeyUpdate. Receiving one is `unexpected_message`, which also replaces §4.7.3's handling of an invalid `request_update`. |
+   | D-T3 | One suite, one group and one scheme for each use, against §9.1's mandatory-to-implement list. |
+   | D-T4 | An otherwise valid PSK offer is refused (`illegal_parameter`), against §4.3.11's SHOULD to perform a non-PSK handshake when possible. The refusal applies after §9.2's structural and presence checks. |
+   | D-T5 | An otherwise valid `early_data` offer is refused (`illegal_parameter`), against §4.3.10's MUST to take one of its three behaviours. |
+   | D-T6 | A ClientHello whose effective certificate-signature list lacks 0x0906 is refused (`handshake_failure`), against §4.5.1.2's SHOULD to send a fallback chain. |
+   | D-T7 | No client authentication: a main-handshake CertificateRequest is refused (`unexpected_message`), against the required Certificate response (empty when no suitable certificate exists). |
+   | D-T8 | The 32,772-byte handshake body cap can refuse an otherwise valid message; for NewSessionTicket it limits §4.7.1's mandatory silent discard. No tickets: the client discards NewSessionTicket, which §4.7.1 requires of a client without resumption support; the server never sends one. |
+   | D-T9 | A fatal error found while earlier output is still outstanding (or after `close_notify` is queued, or when only the seal reserved for `close_notify` is left) closes the connection without an alert, also where RFC 9846 requires one (e.g. §4.7.2's `unexpected_message` for an unsolicited post-handshake CertificateRequest). |
+
 2. **ACME.**
-   - **Challenges.** The `http-01` challenge is **simulated**: no provisioning, and no validation by HTTP GET on port 80 (RFC 8555 §8.3). No domain control is established.
-   - **Missing POST-as-GET support.** The directory and newNonce do not accept POST-as-GET, against §6.3. They answer `405` with `Allow`. The account `orders` list answers `405`.
-   - **Algorithms.** ES256 is not supported, against §6.2's mandatory-to-implement requirement.
-   - **Omitted operations.** No `revokeCert`, `keyChange`, `onlyReturnExisting`, `contact` or account deactivation.
-   - **Orders.** One identifier per order, and only already-canonical lower-case DNS identifiers. Unknown members of newOrder and finalize payloads are refused.
+   - **D-A1 Challenges.** The `http-01` challenge is **simulated**: no provisioning, and no validation by HTTP GET on port 80 (RFC 8555 §8.3). No domain control is established.
+   - **D-A2 Missing POST-as-GET support.** The directory and newNonce do not accept POST-as-GET, against §6.3. They answer `405` with `Allow`. The account `orders` list answers `405`.
+   - **D-A3 Algorithms.** ES256 is not supported, against §6.2's mandatory-to-implement requirement.
+   - **D-A4 Omitted operations.** No `revokeCert`, `keyChange`, `onlyReturnExisting`, `contact` or account deactivation.
+   - **D-A5 Orders.** One identifier per order, and only already-canonical lower-case DNS identifiers. Unknown members of newOrder and finalize payloads are refused.
 3. **X.509.**
-   - **Name comparison.** Names are compared byte for byte, not under RFC 5280 §7.1's rules.
-   - **Path validation.** Only the exact two-certificate profile, with no revocation checking (a private, ephemeral PKI) and no extension outside the profile's exact sets.
+   - **D-X1 Name comparison.** Names are compared byte for byte, not under RFC 5280 §7.1's rules.
+   - **D-X2 Path validation.** Only the exact two-certificate profile, with no revocation checking (a private, ephemeral PKI) and no extension outside the profile's exact sets.
 4. **HTTP.**
-   - **Request forms.** Origin-form only. Absolute-form, which RFC 9112 §3.2.2 requires servers to accept, gets `501`.
-   - **Framing.** No chunked coding (mandatory for HTTP/1.1 recipients) and no persistence, `Expect`, trailers or pipelining. One request per connection.
-   - **Client.** It refuses 1xx responses and close-delimited bodies.
-5. **PEM.** Our client accepts only the strict LF form above.
+   - **D-H1 Request forms.** Origin-form only. Absolute-form, which RFC 9112 §3.2.2 requires servers to accept, gets `501`.
+   - **D-H2 Framing.** No chunked coding (mandatory for HTTP/1.1 recipients) and no persistence, `Expect`, trailers or pipelining. One request per connection.
+   - **D-H3 Client.** It refuses 1xx responses and close-delimited bodies.
+5. **PEM (D-P1).** Our client accepts only the strict LF form above.
 
 ## Deferred to phase 2
 

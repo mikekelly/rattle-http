@@ -1,0 +1,15 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+# The shared types of the rattle-http programme (INTERFACES.md §0 and I1): DNS names, role-typed
+# ML-DSA keys, entropy, and the per-operation CryptoLog with its signing and verification
+# wrappers over rattle-mldsa.
+rattle_library(
+    name = "rattle_http_shared",
+    deps = [
+        "@rattle//library/std",
+        "@rattle_mldsa//mldsa",
+        "@rattle_sha3//fips202",
+        "@rattle_sha3//sha3",
+    ],
+    visibility = ["//visibility:public"],
+)

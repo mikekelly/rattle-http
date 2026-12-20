@@ -10,6 +10,30 @@ CONVENTIONS.
 
 Newest first. Each entry names the document, the section, and the workstreams that must act.
 
+**W0-D2-1 (20 Dec, proposed by D in rattle-tls docs/PLAN-D2.md §11; approved by the orchestrator).**
+The TLS deviations fall within the test subset Mike accepted (no HRR, PSK, early data, tickets,
+KeyUpdate or client authentication); D-T6, D-T8 and D-T9 are engineering consequences of the
+fixed profile and limits. Applied:
+
+1. **PROFILE.md revision 4.** TLS deviations reworded as D-T1–D-T9 (table); identifiers for all
+   deviations (D-A1–D-A5, D-X1–D-X2, D-H1–D-H3, D-P1: 20 in all); ticket and PSK rows qualified;
+   handshake-body limit marked D-T8; `CryptoLog` limit is 256 **per operation** (`LOG_LIMIT`),
+   replacing the stale "4,096 per process".
+2. **INTERFACES.md.** I3 TLS client (3) reads "admitted application_data plaintexts"; I2 gains
+   `validate_server`'s `CryptoLog` framing on every return path and a distinct `LogFull` error;
+   the `ValidationError` → alert mapping is PLAN-D2 §4.5, to be agreed by B and D2.
+3. **Actions.**
+   - **F (A/F lead):** fold into I5 schema v2: deviation identifiers as above with `maxItems`
+     ≥ 20 (use 32); the connection-alert enumeration covering every alert in PLAN-D2 §4 plus
+     "failure with no alert sent"; failed connections record the deciding endpoint and the
+     refusal category; separate proved observations for failures and closure (HandshakeFacts
+     covers successes only); no transcript hash, secret or signature randomness in I5.
+     Acknowledge in rattle-cat docs/REVIEWS.md.
+   - **B (PKI lead):** implement I2's framing and `LogFull`; agree the alert mapping with D2;
+     acknowledge in rattle-pki docs/REVIEWS.md.
+   - **D:** acknowledge in rattle-tls docs/REVIEWS.md; the §4/§4.5/§5.1/§5.5 items are no longer
+     provisional.
+
 **W0-3 (20 Dec, Wave 0 revision 3, after Astra's re-review W0-R2).** Astra released the limited
 Wave 1 on four decisions. They are now frozen, and they bind A's and F's plans.
 

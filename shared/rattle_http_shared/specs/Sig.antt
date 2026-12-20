@@ -1,0 +1,30 @@
+-- What contracts see of a CryptoLog (INTERFACES.md I1): its id, and its entries, each the
+-- operation, the purpose, the public key's bytes, the message M, the signature's bytes and ok.
+
+from Prim.Native.Nat use ℕ
+from RattleGenerated.Prelude use Bool, List
+from Rattle.rattle_http_shared.types use Op, Purpose
+
+pub record Entry : Type 0 where
+  pub op : Op
+  pub purpose : Purpose
+  pub public : List ℕ
+  pub message : List ℕ
+  pub signature : List ℕ
+  pub ok : Bool
+
+abbrev pub entry : Op → Purpose → List ℕ → List ℕ → List ℕ → Bool → Entry
+entry o p k m s b = record { op = o; purpose = p; public = k; message = m; signature = s; ok = b }
+
+pub record Log : Type 0 where
+  pub id : ℕ
+  pub entries : List Entry
+
+abbrev pub log : ℕ → List Entry → Log
+log i es = record { id = i; entries = es }
+
+pub record Ids : Type 0 where
+  pub next : ℕ
+
+abbrev pub ids : ℕ → Ids
+ids n = record { next = n }

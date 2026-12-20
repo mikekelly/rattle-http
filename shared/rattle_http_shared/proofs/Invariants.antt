@@ -1,0 +1,24 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.rattle_http_shared.crate.given use sig-copy-given, sig-jws_message-given, sig-tls_cv_message-given
+from Rattle.rattle_http_shared.specs.Msg use jws, tls_cv, tls_cv_label
+from RattleGenerated.Prelude use List, ℕ, ◌++◌, ◌∷◌, ◌≡◌
+from native.List use replicate
+
+-- What is copied so far, then what is left, is the whole.
+abbrev pub sig-copy {𝓁} : sig-copy-given {𝓁, _}
+sig-copy = record {
+  loop-b = λ now. now.out ++ now.b-iterator ≡ now.bytes.now;
+}
+
+abbrev pub sig-jws_message {𝓁} : sig-jws_message-given {𝓁, _}
+sig-jws_message = record {
+  loop-b = λ now. now.out ++ now.b-iterator ≡ jws now.protected.now now.payload.now;
+}
+
+abbrev pub sig-tls_cv_message {𝓁} : sig-tls_cv_message-given {𝓁, _}
+sig-tls_cv_message = record {
+  loop-b = λ now. now.out ++ now.b-iterator ≡ replicate 64 32 ++ tls_cv_label;
+  loop-b-2 = λ now. now.out ++ now.b-iterator ≡ tls_cv now.th.now;
+}

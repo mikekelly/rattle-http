@@ -1,0 +1,229 @@
+//! ML-DSA public keys and signatures of exact lengths, the role keys, and entropy
+//! (INTERFACES.md §0).
+//!
+//! A role key holds its seed and its public key. Its fields are private, it is not `Clone`, and
+//! contracts see only its public key's bytes, so no code outside this crate can read a seed. Only
+//! `sig::generate_*` make role keys, from an `Rnd32` that only this crate's entropy makes.
+
+use core::marker::Model;
+
+/// An ML-DSA-65 public key: 1952 bytes (FIPS 204 §4, Table 2).
+#[derive(Drop)]
+pub struct Public65(pub(crate) [u8; 1952]);
+
+/// An ML-DSA-87 public key: 2592 bytes.
+#[derive(Drop)]
+pub struct Public87(pub(crate) [u8; 2592]);
+
+/// An ML-DSA-65 signature: 3309 bytes.
+#[derive(Drop)]
+pub struct Sig65(pub(crate) [u8; 3309]);
+
+/// An ML-DSA-87 signature: 4627 bytes.
+#[derive(Drop)]
+pub struct Sig87(pub(crate) [u8; 4627]);
+
+impl Model for Public65 {
+    ghost Value = { List ℕ };
+    ghost Public65 = { λ bytes. bytes };
+}
+
+impl Model for Public87 {
+    ghost Value = { List ℕ };
+    ghost Public87 = { λ bytes. bytes };
+}
+
+impl Model for Sig65 {
+    ghost Value = { List ℕ };
+    ghost Sig65 = { λ bytes. bytes };
+}
+
+impl Model for Sig87 {
+    ghost Value = { List ℕ };
+    ghost Sig87 = { λ bytes. bytes };
+}
+
+impl Public65 {
+    /// A public key as received, for instance off the wire.
+    #[total]
+    pub fn from_bytes(bytes: [u8; 1952]) -> Public65
+        ensures { result ≡ bytes }
+    {
+        Public65(bytes)
+    }
+
+    /// A copy of its bytes.
+    pub fn to_vec(&self) -> Vec<u8>
+        ensures { result ≡ self.now }
+    {
+        crate::sig::copy(&self.0)
+    }
+}
+
+impl Public87 {
+    #[total]
+    pub fn from_bytes(bytes: [u8; 2592]) -> Public87
+        ensures { result ≡ bytes }
+    {
+        Public87(bytes)
+    }
+
+    pub fn to_vec(&self) -> Vec<u8>
+        ensures { result ≡ self.now }
+    {
+        crate::sig::copy(&self.0)
+    }
+}
+
+impl Sig65 {
+    #[total]
+    pub fn from_bytes(bytes: [u8; 3309]) -> Sig65
+        ensures { result ≡ bytes }
+    {
+        Sig65(bytes)
+    }
+
+    pub fn to_vec(&self) -> Vec<u8>
+        ensures { result ≡ self.now }
+    {
+        crate::sig::copy(&self.0)
+    }
+}
+
+impl Sig87 {
+    #[total]
+    pub fn from_bytes(bytes: [u8; 4627]) -> Sig87
+        ensures { result ≡ bytes }
+    {
+        Sig87(bytes)
+    }
+
+    pub fn to_vec(&self) -> Vec<u8>
+        ensures { result ≡ self.now }
+    {
+        crate::sig::copy(&self.0)
+    }
+}
+
+/// An ACME account key: JWS only.
+#[derive(Drop)]
+pub struct AccountKey {
+    pub(crate) seed: [u8; 32],
+    pub(crate) public: Public65,
+}
+
+/// A TLS leaf key: the CSR's self-signature and TLS CertificateVerify only.
+#[derive(Drop)]
+pub struct TlsLeafKey {
+    pub(crate) seed: [u8; 32],
+    pub(crate) public: Public65,
+}
+
+/// The root key: the root's self-signature and the intermediate's TBS only.
+#[derive(Drop)]
+pub struct RootKey {
+    pub(crate) seed: [u8; 32],
+    pub(crate) public: Public87,
+}
+
+/// The intermediate key: leaf TBS only.
+#[derive(Drop)]
+pub struct IntermediateKey {
+    pub(crate) seed: [u8; 32],
+    pub(crate) public: Public87,
+}
+
+// Contracts see a role key as its public key's bytes, and never its seed.
+
+impl Model for AccountKey {
+    ghost Value = { List ℕ };
+    ghost AccountKey = { λ seed public. public };
+}
+
+impl Model for TlsLeafKey {
+    ghost Value = { List ℕ };
+    ghost TlsLeafKey = { λ seed public. public };
+}
+
+impl Model for RootKey {
+    ghost Value = { List ℕ };
+    ghost RootKey = { λ seed public. public };
+}
+
+impl Model for IntermediateKey {
+    ghost Value = { List ℕ };
+    ghost IntermediateKey = { λ seed public. public };
+}
+
+impl AccountKey {
+    /// A copy of its public key.
+    pub fn public_key(&self) -> Public65
+        ensures { result ≡ self.now }
+    {
+        Public65(self.public.0)
+    }
+}
+
+impl TlsLeafKey {
+    pub fn public_key(&self) -> Public65
+        ensures { result ≡ self.now }
+    {
+        Public65(self.public.0)
+    }
+}
+
+impl RootKey {
+    pub fn public_key(&self) -> Public87
+        ensures { result ≡ self.now }
+    {
+        Public87(self.public.0)
+    }
+}
+
+impl IntermediateKey {
+    pub fn public_key(&self) -> Public87
+        ensures { result ≡ self.now }
+    {
+        Public87(self.public.0)
+    }
+}
+
+/// 32 bytes of randomness, made only by this crate's entropy: a key-generation seed ξ or a
+/// signing randomness rnd.
+#[derive(Drop)]
+pub struct Rnd32(pub(crate) [u8; 32]);
+
+/// A source of `Rnd32`. Its implementations here are `FixtureEntropy` (fixtures only) and, later,
+/// `OsEntropy` (getrandom, A-ENT). `None` means the source is exhausted or failed.
+pub trait Entropy {
+    fn draw(&mut self) -> Option<Rnd32>;
+}
+
+/// Fixture entropy: the n-th draw is the first 32 bytes of SHAKE-256(name ‖ n as 8 bytes,
+/// little-endian), for a public, named seed. For fixtures and tests only (`run.fixture`): its
+/// output is public. It is exhausted after 2^64 - 1 draws, and never repeats one.
+#[derive(Drop)]
+pub struct FixtureEntropy {
+    name: Vec<u8>,
+    count: u64,
+}
+
+impl FixtureEntropy {
+    pub fn new(name: &[u8]) -> FixtureEntropy {
+        FixtureEntropy { name: crate::sig::copy(name), count: 0 }
+    }
+}
+
+impl Entropy for FixtureEntropy {
+    fn draw(&mut self) -> Option<Rnd32> {
+        if self.count == u64::MAX {
+            return None;
+        }
+        let mut input = crate::sig::copy(self.name.as_slice());
+        input.extend_from_slice(&self.count.to_le_bytes());
+        let mut out = [0u8; 32];
+        sha3::shake256(input.as_slice(), &mut out);
+        self.count += 1;
+        Some(Rnd32(out))
+    }
+}

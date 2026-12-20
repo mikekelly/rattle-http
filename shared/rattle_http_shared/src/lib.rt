@@ -1,0 +1,55 @@
+//! The shared types of the rattle-http programme (INTERFACES.md §0 and I1).
+//!
+//! - `keys`: ML-DSA public keys and signatures of exact lengths, the four role keys, whose seeds
+//!   never leave this crate, and the entropy that makes them (`Rnd32`, `Entropy`,
+//!   `FixtureEntropy`).
+//! - `sig`: the per-operation `CryptoLog`, and every signing, verification and key-generation
+//!   wrapper, each of which builds its message itself, calls `rattle_mldsa` once with an empty
+//!   context, and appends exactly one entry while the log is below `LOG_LIMIT`.
+//!
+//! Only this crate's code can make an `Entry` or change a `CryptoLog`: their fields are private
+//! and nothing here is `Clone`.
+
+#![targets("x86_64-linux")]
+#![never_panics]
+
+pub mod keys;
+pub mod sig;
+
+/// The most entries that one operation's log holds (INTERFACES.md I1).
+pub const LOG_LIMIT: usize = 256;
+
+/// What an entry records.
+#[derive(Clone, Copy)]
+pub enum Op {
+    KeyGen,
+    Sign,
+    Verify,
+}
+
+/// What a key and a message are for (INTERFACES.md I1's table).
+#[derive(Clone, Copy)]
+pub enum Purpose {
+    /// A JWS of an ACME account key (`AccountKey`, `Public65`).
+    Jws,
+    /// A CSR's self-signature (`TlsLeafKey`, `Public65`).
+    CsrSelf,
+    /// A certificate's signature (`RootKey` or `IntermediateKey`, `Public87`).
+    CertIssue,
+    /// A TLS 1.3 server CertificateVerify (`TlsLeafKey`, `Public65`).
+    TlsServerCv,
+}
+
+/// Why a signing wrapper returned no signature.
+#[derive(Clone, Copy)]
+pub enum SignError {
+    /// rattle-mldsa's key policy refused the key that the seed expands to.
+    InvalidSigningKey,
+    /// rattle-mldsa's rejection loop ran out of attempts.
+    RejectionSampling,
+    /// rattle-mldsa's context check; the wrappers' context is empty, but this is not proved
+    /// unreachable.
+    ContextTooLong,
+    /// The log was already at `LOG_LIMIT`: nothing was signed or recorded.
+    LogFull,
+}

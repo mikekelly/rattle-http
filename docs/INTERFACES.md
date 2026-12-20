@@ -1,6 +1,6 @@
 # Frozen interfaces I0–I5
 
-**Frozen by Wave 0, 20 December 2026, revision 3.** Revision 2 followed Astra's Wave 0 review
+**Frozen by Wave 0, 20 December 2026, revision 3; W0-D2-1 applied** (I3 TLS client (3) reads "admitted" plaintexts; `LOG_LIMIT` prose; I2 `validate_server` log framing and `LogFull`, below). Revision 2 followed Astra's Wave 0 review
 (REVIEWS.md, W0-R1). Revision 3 followed its re-review (W0-R2) and adds four things:
 
 - per-operation `CryptoLog`s with exact list equations;
@@ -126,7 +126,7 @@ pub const LOG_LIMIT: usize = 256;                         // per operation
 
 **Why a runtime log.** A `Seen` owns nothing, and a proof by hand in any crate can pick what it
 saw (Rattle THREAT_MODEL_DETAILS). An `Entry` is a runtime value. Only the wrapper functions'
-code can create one, so no proof can fabricate it. Its cost is memory: at most 4,096 entries,
+code can create one, so no proof can fabricate it. Its cost is memory: at most `LOG_LIMIT` = 256 entries per operation,
 each holding the message and signature. That is acceptable for a test CA, and it is bounded.
 
 | Purpose | Key | Message M (ML-DSA input, ctx = empty) |
@@ -312,6 +312,12 @@ pub fn check_enrolled(p: &ValidatedPeer, expected_der: &[u8], expected_public: &
 - **Time.** `now` is inside both validities, inclusive.
 - **No revocation.** This is a private PKI, a declared deviation.
 
+**W0-D2-1 addition to I2 (owner B, consumer D2).** `validate_server` states its `CryptoLog`
+framing on every return path, errors included: which entries it appended, in order. A full log
+is a distinct error (`ValidationError::LogFull`), never folded into a validation failure. The
+`ValidationError` → TLS alert mapping is the one agreed between B and D2 in rattle-tls
+docs/PLAN-D2.md §4.5; B records its acknowledgement in rattle-pki docs/REVIEWS.md.
+
 ## I3. Sans-IO engines (providers E and D2, adapter F)
 
 `step(&mut self, ev: Event) -> Step { consumed, actions }`. No engine owns a socket, a clock or
@@ -373,7 +379,7 @@ plus the client's `ValidatedPeer` and the log index of the CertificateVerify ent
    - (c) The log has an entry `Entry(Verify, TlsServerCv, f.peer.leaf_public, tls_cv(TH_cert), sig_cv, true)`. It was appended in this connection. `TH_cert` is the SHA-384 of this connection's transcript through Certificate, `sig_cv` is the received signature, and the received scheme is 0x0905.
    - (d) The received server `verify_data` equals `HMAC-SHA-384(finished_key, TH_cv)`, compared in full. Here `finished_key = HKDF-Expand-Label(server_handshake_traffic_secret, "finished", "", 48)` and `TH_cv` runs through the server's CertificateVerify (RFC 9846 §4.5.3, D1's `verify_finished`).
 2. **The client Finished** is `HMAC-SHA-384(client finished_key, TH_sfin)`, with `TH_sfin` through the server Finished.
-3. **Application data.** The concatenation of all `AppData` payloads, in order, equals the concatenation of the application_data plaintexts opened under the server application traffic key. That key derives (D1) from this transcript through server Finished and the 64-byte secret that `client_finish` returned for this connection's share. There is no omission, duplication or reordering, and nothing arrives before `HandshakeComplete`.
+3. **Application data.** The concatenation of all `AppData` payloads, in order, equals the concatenation of the *admitted* application_data plaintexts opened under the server application traffic key (W0-D2-1: those the engine accepted, in record order, before any failure or closure; see rattle-tls docs/PLAN-D2.md §5.1). That key derives (D1) from this transcript through server Finished and the 64-byte secret that `client_finish` returned for this connection's share. There is no omission, duplication or reordering, and nothing arrives before `HandshakeComplete`.
 4. **Sending.** `AppSend` bytes are sealed in order under the client application key, only after the client Finished is queued.
 
 **The server contract** mirrors this:

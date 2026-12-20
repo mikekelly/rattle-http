@@ -1,0 +1,575 @@
+//! Signing and verification through a per-operation `CryptoLog` (INTERFACES.md I1).
+//!
+//! Each wrapper builds its message M itself, from structured inputs, by `specs.msg`; makes
+//! exactly one call to `rattle_mldsa`, with an empty context; and, on every return path, states
+//! exactly how the log changed: its id never changes; below `LOG_LIMIT` it gains exactly one
+//! entry at its end; at `LOG_LIMIT` it is unchanged and the wrapper fails closed. That the
+//! recorded `ok` and signature are what that one call gave is the reviewed bridge H-WRAP-*
+//! (THEOREM.md): rattle-mldsa's functions have no functional contract, so the contracts here
+//! hold for any `ok`, and the line `// H-WRAP-…` above each call is what review reads.
+
+use core::marker::Model;
+use crate::keys::{AccountKey, Entropy, IntermediateKey, Public65, Public87, RootKey, Rnd32, Sig65, Sig87, TlsLeafKey};
+use crate::{Op, Purpose, SignError, LOG_LIMIT};
+
+ghost { from native.List use replicate };
+
+/// A copy of the bytes.
+#[total]
+pub(crate) fn copy(bytes: &[u8]) -> Vec<u8>
+    ensures { result ≡ bytes.now }
+{
+    let mut out = Vec::new();
+    for &b in bytes {
+        out.push(b);
+    }
+    out
+}
+
+/// M for `Jws`: protected ‖ '.' ‖ payload, as received.
+#[total]
+pub fn jws_message(protected: &[u8], payload: &[u8]) -> Vec<u8>
+    ensures { result ≡ specs.msg.jws protected.now payload.now }
+{
+    let mut out = copy(protected);
+    out.push(b'.');
+    for &b in payload {
+        out.push(b);
+    }
+    out
+}
+
+/// M for `TlsServerCv`: 0x20 × 64 ‖ "TLS 1.3, server CertificateVerify" ‖ 0x00 ‖ TH.
+#[total]
+pub fn tls_cv_message(th: &[u8; 48]) -> Vec<u8>
+    ensures { result ≡ specs.msg.tls_cv th.now }
+{
+    let mut out = copy(&[32u8; 64]);
+    let label: [u8; 33] = [
+        84, 76, 83, 32, 49, 46, 51, 44, 32, 115, 101, 114, 118, 101, 114, 32, 67, 101, 114, 116, 105,
+        102, 105, 99, 97, 116, 101, 86, 101, 114, 105, 102, 121,
+    ];
+    for &b in &label {
+        out.push(b);
+    }
+    out.push(0);
+    for &b in th {
+        out.push(b);
+    }
+    out
+}
+
+/// One entry of a log. Only this crate makes one.
+#[derive(Drop)]
+pub struct Entry {
+    op: Op,
+    purpose: Purpose,
+    public: Vec<u8>,
+    message: Vec<u8>,
+    signature: Vec<u8>,
+    ok: bool,
+}
+
+impl Model for Entry {
+    ghost Value = { specs.sig.Entry };
+    ghost Entry = { λ op purpose public message signature ok. specs.sig.entry op purpose public message signature ok };
+}
+
+/// One operation's log: its id, and what it recorded, at most `LOG_LIMIT` entries. Not `Clone`;
+/// only this crate's wrappers append to it.
+#[derive(Drop)]
+pub struct CryptoLog {
+    id: u64,
+    entries: Vec<Entry>,
+    ghost bounded: { length entries ≤ types.LOG_LIMIT },
+}
+
+impl Model for CryptoLog {
+    ghost Value = { specs.sig.Log };
+    ghost CryptoLog = { λ id entries. specs.sig.log id entries };
+}
+
+/// The source of log ids: one per process, owned by `main`. Ids never repeat: `new_log` never
+/// returns once they run out.
+#[derive(Drop)]
+pub struct LogIds {
+    next: u64,
+}
+
+impl Model for LogIds {
+    ghost Value = { specs.sig.Ids };
+    ghost LogIds = { λ next. specs.sig.ids next };
+}
+
+impl LogIds {
+    #[total]
+    pub fn new() -> LogIds
+        ensures { result.next ≡ 0 }
+    {
+        LogIds { next: 0 }
+    }
+}
+
+/// A fresh, empty log with the next id. If the ids have run out (2^64 - 1 logs), it never
+/// returns, so no two logs share an id.
+#[partial]
+pub fn new_log(ids: &mut LogIds) -> CryptoLog
+    ensures { (result.entries ≡ []) × (result.id ≡ ids.old.next) × (ids.new.next ≡ ids.old.next + 1) }
+{
+    while ids.next == u64::MAX {}
+    let id = ids.next;
+    ids.next = id + 1;
+    CryptoLog { id, entries: Vec::new() }
+}
+
+impl CryptoLog {
+    #[total]
+    pub fn id(&self) -> u64
+        ensures { result ≡ self.now.id }
+    {
+        self.id
+    }
+
+    #[total]
+    pub fn len(&self) -> usize
+        ensures { result ≡ length self.now.entries }
+    {
+        self.entries.len()
+    }
+}
+
+#[total]
+fn entry(op: Op, purpose: Purpose, public: Vec<u8>, message: Vec<u8>, signature: Vec<u8>, ok: bool) -> Entry
+    ensures { result ≡ specs.sig.entry op purpose public message signature ok }
+{
+    Entry { op, purpose, public, message, signature, ok }
+}
+
+#[total]
+fn is_full(log: &CryptoLog) -> bool
+    ensures { result ≡ leb types.LOG_LIMIT (length log.now.entries) }
+{
+    log.entries.len() >= LOG_LIMIT
+}
+
+/// Appends one entry below the limit.
+#[total]
+fn append(log: &mut CryptoLog, e: Entry)
+    requires { length log.old.entries < types.LOG_LIMIT }
+    ensures { log.new.id ≡ log.old.id }
+    ensures { log.new.entries ≡ log.old.entries ++ [ e ] }
+{
+    log.entries.push(e);
+}
+
+/// Records a verification's verdict below the limit, and returns it.
+#[total]
+fn record_verify(log: &mut CryptoLog, purpose: Purpose, public: Vec<u8>, message: Vec<u8>, signature: Vec<u8>, ok: bool) -> bool
+    requires { length log.old.entries < types.LOG_LIMIT }
+    ensures { log.new.id ≡ log.old.id }
+    ensures { log.new.entries ≡ log.old.entries ++ [ specs.sig.entry types.Verify purpose public message signature ok ] }
+    ensures { result ≡ ok }
+{
+    append(log, entry(Op::Verify, purpose, public, message, signature, ok));
+    ok
+}
+
+/// Records a signing below the limit: on success the signature, with ok; on failure an empty
+/// signature, without.
+#[total]
+fn record_sign65(log: &mut CryptoLog, purpose: Purpose, public: Vec<u8>, message: Vec<u8>, outcome: Result<(), mldsa::SigningError>, signature: [u8; 3309]) -> Result<Sig65, SignError>
+    requires { length log.old.entries < types.LOG_LIMIT }
+    ensures id { log.new.id ≡ log.old.id }
+    ensures signed { (s : List ℕ) → result ≡ Ok s → log.new.entries ≡ log.old.entries ++ [ specs.sig.entry types.Sign purpose public message s true ] }
+    ensures failed {
+        (e : types.SignError) → result ≡ Err e
+        → (e ≢ types.LogFull) × (log.new.entries ≡ log.old.entries ++ [ specs.sig.entry types.Sign purpose public message [] false ])
+    }
+{
+    match outcome {
+        Ok(()) => {
+            append(log, entry(Op::Sign, purpose, public, message, copy(&signature), true));
+            Ok(Sig65(signature))
+        }
+        Err(e) => {
+            append(log, entry(Op::Sign, purpose, public, message, Vec::new(), false));
+            Err(sign_error(e))
+        }
+    }
+}
+
+#[total]
+fn record_sign87(log: &mut CryptoLog, purpose: Purpose, public: Vec<u8>, message: Vec<u8>, outcome: Result<(), mldsa::SigningError>, signature: [u8; 4627]) -> Result<Sig87, SignError>
+    requires { length log.old.entries < types.LOG_LIMIT }
+    ensures id { log.new.id ≡ log.old.id }
+    ensures signed { (s : List ℕ) → result ≡ Ok s → log.new.entries ≡ log.old.entries ++ [ specs.sig.entry types.Sign purpose public message s true ] }
+    ensures failed {
+        (e : types.SignError) → result ≡ Err e
+        → (e ≢ types.LogFull) × (log.new.entries ≡ log.old.entries ++ [ specs.sig.entry types.Sign purpose public message [] false ])
+    }
+{
+    match outcome {
+        Ok(()) => {
+            append(log, entry(Op::Sign, purpose, public, message, copy(&signature), true));
+            Ok(Sig87(signature))
+        }
+        Err(e) => {
+            append(log, entry(Op::Sign, purpose, public, message, Vec::new(), false));
+            Err(sign_error(e))
+        }
+    }
+}
+
+#[total]
+fn sign_error(e: mldsa::SigningError) -> SignError
+    ensures { result ≢ types.LogFull }
+{
+    match e {
+        mldsa::SigningError::RejectionSamplingError => SignError::RejectionSampling,
+        mldsa::SigningError::ContextTooLongError => SignError::ContextTooLong,
+        mldsa::SigningError::InvalidSigningKey => SignError::InvalidSigningKey,
+    }
+}
+
+// Verification. Each wrapper: false at LOG_LIMIT, with the log unchanged; otherwise one Verify
+// entry whose ok is the result.
+
+/// `verify_jws`: whether `sig` is pk's ML-DSA-65 signature of M = protected ‖ '.' ‖ payload,
+/// the JWS's two parts as received (RFC 7515 §5.2).
+#[partial]
+pub fn verify_jws(log: &mut CryptoLog, pk: &Public65, protected: &[u8], payload: &[u8], sig: &Sig65) -> bool
+    ensures id { log.new.id ≡ log.old.id }
+    ensures room {
+        length log.old.entries < types.LOG_LIMIT
+        → log.new.entries ≡ log.old.entries ++ [ specs.sig.entry types.Verify types.Jws pk.now (specs.msg.jws protected.now payload.now) sig.now result ]
+    }
+    ensures full { types.LOG_LIMIT ≤ length log.old.entries → (log.new.entries ≡ log.old.entries) × (result ≡ false) }
+{
+    if is_full(log) {
+        return false;
+    }
+    let message = jws_message(protected, payload);
+    // H-WRAP-VERIFY: ok is this one call's is_ok(), on the recorded key, M, [] and signature.
+    let ok = match mldsa::ml_dsa_65::verify(&pk.0, message.as_slice(), &[], &sig.0) { Ok(()) => true, Err(_) => false };
+    record_verify(log, Purpose::Jws, copy(&pk.0), message, copy(&sig.0), ok)
+}
+
+/// `verify_csr_sig`: whether `sig` is pk's ML-DSA-65 signature of M = the CSR's
+/// CertificationRequestInfo DER, `cri`, as received.
+#[partial]
+pub fn verify_csr_sig(log: &mut CryptoLog, pk: &Public65, cri: &[u8], sig: &Sig65) -> bool
+    ensures id { log.new.id ≡ log.old.id }
+    ensures room {
+        length log.old.entries < types.LOG_LIMIT
+        → log.new.entries ≡ log.old.entries ++ [ specs.sig.entry types.Verify types.CsrSelf pk.now (specs.msg.csr_self cri.now) sig.now result ]
+    }
+    ensures full { types.LOG_LIMIT ≤ length log.old.entries → (log.new.entries ≡ log.old.entries) × (result ≡ false) }
+{
+    if is_full(log) {
+        return false;
+    }
+    let message = copy(cri);
+    // H-WRAP-VERIFY: ok is this one call's is_ok(), on the recorded key, M, [] and signature.
+    let ok = match mldsa::ml_dsa_65::verify(&pk.0, message.as_slice(), &[], &sig.0) { Ok(()) => true, Err(_) => false };
+    record_verify(log, Purpose::CsrSelf, copy(&pk.0), message, copy(&sig.0), ok)
+}
+
+/// `verify_tbs`: whether `sig` is pk's ML-DSA-87 signature of M = a TBSCertificate's DER, `tbs`,
+/// as received.
+#[partial]
+pub fn verify_tbs(log: &mut CryptoLog, pk: &Public87, tbs: &[u8], sig: &Sig87) -> bool
+    ensures id { log.new.id ≡ log.old.id }
+    ensures room {
+        length log.old.entries < types.LOG_LIMIT
+        → log.new.entries ≡ log.old.entries ++ [ specs.sig.entry types.Verify types.CertIssue pk.now (specs.msg.tbs tbs.now) sig.now result ]
+    }
+    ensures full { types.LOG_LIMIT ≤ length log.old.entries → (log.new.entries ≡ log.old.entries) × (result ≡ false) }
+{
+    if is_full(log) {
+        return false;
+    }
+    let message = copy(tbs);
+    // H-WRAP-VERIFY: ok is this one call's is_ok(), on the recorded key, M, [] and signature.
+    let ok = match mldsa::ml_dsa_87::verify(&pk.0, message.as_slice(), &[], &sig.0) { Ok(()) => true, Err(_) => false };
+    record_verify(log, Purpose::CertIssue, copy(&pk.0), message, copy(&sig.0), ok)
+}
+
+/// `verify_tls_cv`: whether `sig` is pk's ML-DSA-65 signature of the server CertificateVerify
+/// content for the transcript hash `th` (RFC 9846 §4.5.2).
+#[partial]
+pub fn verify_tls_cv(log: &mut CryptoLog, pk: &Public65, th: &[u8; 48], sig: &Sig65) -> bool
+    ensures id { log.new.id ≡ log.old.id }
+    ensures room {
+        length log.old.entries < types.LOG_LIMIT
+        → log.new.entries ≡ log.old.entries ++ [ specs.sig.entry types.Verify types.TlsServerCv pk.now (specs.msg.tls_cv th.now) sig.now result ]
+    }
+    ensures full { types.LOG_LIMIT ≤ length log.old.entries → (log.new.entries ≡ log.old.entries) × (result ≡ false) }
+{
+    if is_full(log) {
+        return false;
+    }
+    let message = tls_cv_message(th);
+    // H-WRAP-VERIFY: ok is this one call's is_ok(), on the recorded key, M, [] and signature.
+    let ok = match mldsa::ml_dsa_65::verify(&pk.0, message.as_slice(), &[], &sig.0) { Ok(()) => true, Err(_) => false };
+    record_verify(log, Purpose::TlsServerCv, copy(&pk.0), message, copy(&sig.0), ok)
+}
+
+// Signing. Each wrapper: Err(LogFull) exactly at LOG_LIMIT, with the log unchanged; otherwise
+// one Sign entry: the signature and ok on success, an empty signature and not ok on failure.
+
+/// `sign_jws`: the account key's ML-DSA-65 signature of M = protected ‖ '.' ‖ payload.
+#[partial]
+pub fn sign_jws(log: &mut CryptoLog, k: &AccountKey, protected: &[u8], payload: &[u8], rnd: Rnd32) -> Result<Sig65, SignError>
+    ensures id { log.new.id ≡ log.old.id }
+    ensures signed {
+        (s : List ℕ) → result ≡ Ok s
+        → (length log.old.entries < types.LOG_LIMIT)
+          × (log.new.entries ≡ log.old.entries ++ [ specs.sig.entry types.Sign types.Jws k.now (specs.msg.jws protected.now payload.now) s true ])
+    }
+    ensures full { (result ≡ Err types.LogFull) ↔ (types.LOG_LIMIT ≤ length log.old.entries) }
+    ensures kept { result ≡ Err types.LogFull → log.new.entries ≡ log.old.entries }
+    ensures failed {
+        (e : types.SignError) → result ≡ Err e → e ≢ types.LogFull
+        → log.new.entries ≡ log.old.entries ++ [ specs.sig.entry types.Sign types.Jws k.now (specs.msg.jws protected.now payload.now) [] false ]
+    }
+{
+    if is_full(log) {
+        return Err(SignError::LogFull);
+    }
+    let message = jws_message(protected, payload);
+    let mut signature = [0u8; 3309];
+    // H-WRAP-SIGN: the signature and ok are this one call's, with the key's own seed, M and [].
+    let outcome = mldsa::ml_dsa_65::sign_from_seed(k.seed, message.as_slice(), &[], rnd.0, &mut signature);
+    record_sign65(log, Purpose::Jws, copy(&k.public.0), message, outcome, signature)
+}
+
+/// `sign_csr`: the TLS leaf key's ML-DSA-65 self-signature of M = the CSR's
+/// CertificationRequestInfo DER, `cri`.
+#[partial]
+pub fn sign_csr(log: &mut CryptoLog, k: &TlsLeafKey, cri: &[u8], rnd: Rnd32) -> Result<Sig65, SignError>
+    ensures id { log.new.id ≡ log.old.id }
+    ensures signed {
+        (s : List ℕ) → result ≡ Ok s
+        → (length log.old.entries < types.LOG_LIMIT)
+          × (log.new.entries ≡ log.old.entries ++ [ specs.sig.entry types.Sign types.CsrSelf k.now (specs.msg.csr_self cri.now) s true ])
+    }
+    ensures full { (result ≡ Err types.LogFull) ↔ (types.LOG_LIMIT ≤ length log.old.entries) }
+    ensures kept { result ≡ Err types.LogFull → log.new.entries ≡ log.old.entries }
+    ensures failed {
+        (e : types.SignError) → result ≡ Err e → e ≢ types.LogFull
+        → log.new.entries ≡ log.old.entries ++ [ specs.sig.entry types.Sign types.CsrSelf k.now (specs.msg.csr_self cri.now) [] false ]
+    }
+{
+    if is_full(log) {
+        return Err(SignError::LogFull);
+    }
+    let message = copy(cri);
+    let mut signature = [0u8; 3309];
+    // H-WRAP-SIGN: the signature and ok are this one call's, with the key's own seed, M and [].
+    let outcome = mldsa::ml_dsa_65::sign_from_seed(k.seed, message.as_slice(), &[], rnd.0, &mut signature);
+    record_sign65(log, Purpose::CsrSelf, copy(&k.public.0), message, outcome, signature)
+}
+
+/// `sign_tbs_root`: the root key's ML-DSA-87 signature of M = a TBSCertificate's DER (the root's
+/// own, or the intermediate's).
+#[partial]
+pub fn sign_tbs_root(log: &mut CryptoLog, k: &RootKey, tbs: &[u8], rnd: Rnd32) -> Result<Sig87, SignError>
+    ensures id { log.new.id ≡ log.old.id }
+    ensures signed {
+        (s : List ℕ) → result ≡ Ok s
+        → (length log.old.entries < types.LOG_LIMIT)
+          × (log.new.entries ≡ log.old.entries ++ [ specs.sig.entry types.Sign types.CertIssue k.now (specs.msg.tbs tbs.now) s true ])
+    }
+    ensures full { (result ≡ Err types.LogFull) ↔ (types.LOG_LIMIT ≤ length log.old.entries) }
+    ensures kept { result ≡ Err types.LogFull → log.new.entries ≡ log.old.entries }
+    ensures failed {
+        (e : types.SignError) → result ≡ Err e → e ≢ types.LogFull
+        → log.new.entries ≡ log.old.entries ++ [ specs.sig.entry types.Sign types.CertIssue k.now (specs.msg.tbs tbs.now) [] false ]
+    }
+{
+    if is_full(log) {
+        return Err(SignError::LogFull);
+    }
+    let message = copy(tbs);
+    let mut signature = [0u8; 4627];
+    // H-WRAP-SIGN: the signature and ok are this one call's, with the key's own seed, M and [].
+    let outcome = mldsa::ml_dsa_87::sign_from_seed(k.seed, message.as_slice(), &[], rnd.0, &mut signature);
+    record_sign87(log, Purpose::CertIssue, copy(&k.public.0), message, outcome, signature)
+}
+
+/// `sign_tbs_intermediate`: the intermediate key's ML-DSA-87 signature of M = a leaf
+/// TBSCertificate's DER.
+#[partial]
+pub fn sign_tbs_intermediate(log: &mut CryptoLog, k: &IntermediateKey, tbs: &[u8], rnd: Rnd32) -> Result<Sig87, SignError>
+    ensures id { log.new.id ≡ log.old.id }
+    ensures signed {
+        (s : List ℕ) → result ≡ Ok s
+        → (length log.old.entries < types.LOG_LIMIT)
+          × (log.new.entries ≡ log.old.entries ++ [ specs.sig.entry types.Sign types.CertIssue k.now (specs.msg.tbs tbs.now) s true ])
+    }
+    ensures full { (result ≡ Err types.LogFull) ↔ (types.LOG_LIMIT ≤ length log.old.entries) }
+    ensures kept { result ≡ Err types.LogFull → log.new.entries ≡ log.old.entries }
+    ensures failed {
+        (e : types.SignError) → result ≡ Err e → e ≢ types.LogFull
+        → log.new.entries ≡ log.old.entries ++ [ specs.sig.entry types.Sign types.CertIssue k.now (specs.msg.tbs tbs.now) [] false ]
+    }
+{
+    if is_full(log) {
+        return Err(SignError::LogFull);
+    }
+    let message = copy(tbs);
+    let mut signature = [0u8; 4627];
+    // H-WRAP-SIGN: the signature and ok are this one call's, with the key's own seed, M and [].
+    let outcome = mldsa::ml_dsa_87::sign_from_seed(k.seed, message.as_slice(), &[], rnd.0, &mut signature);
+    record_sign87(log, Purpose::CertIssue, copy(&k.public.0), message, outcome, signature)
+}
+
+/// `sign_tls_cv`: the TLS leaf key's ML-DSA-65 signature of the server CertificateVerify content
+/// for the transcript hash `th` (RFC 9846 §4.5.2).
+#[partial]
+pub fn sign_tls_cv(log: &mut CryptoLog, k: &TlsLeafKey, th: &[u8; 48], rnd: Rnd32) -> Result<Sig65, SignError>
+    ensures id { log.new.id ≡ log.old.id }
+    ensures signed {
+        (s : List ℕ) → result ≡ Ok s
+        → (length log.old.entries < types.LOG_LIMIT)
+          × (log.new.entries ≡ log.old.entries ++ [ specs.sig.entry types.Sign types.TlsServerCv k.now (specs.msg.tls_cv th.now) s true ])
+    }
+    ensures full { (result ≡ Err types.LogFull) ↔ (types.LOG_LIMIT ≤ length log.old.entries) }
+    ensures kept { result ≡ Err types.LogFull → log.new.entries ≡ log.old.entries }
+    ensures failed {
+        (e : types.SignError) → result ≡ Err e → e ≢ types.LogFull
+        → log.new.entries ≡ log.old.entries ++ [ specs.sig.entry types.Sign types.TlsServerCv k.now (specs.msg.tls_cv th.now) [] false ]
+    }
+{
+    if is_full(log) {
+        return Err(SignError::LogFull);
+    }
+    let message = tls_cv_message(th);
+    let mut signature = [0u8; 3309];
+    // H-WRAP-SIGN: the signature and ok are this one call's, with the key's own seed, M and [].
+    let outcome = mldsa::ml_dsa_65::sign_from_seed(k.seed, message.as_slice(), &[], rnd.0, &mut signature);
+    record_sign65(log, Purpose::TlsServerCv, copy(&k.public.0), message, outcome, signature)
+}
+
+// Key generation. Each wrapper: None at LOG_LIMIT or when the entropy fails, with the log
+// unchanged; otherwise the key, and one KeyGen entry with its public key, no message and no
+// signature. rattle-mldsa's key generation has no failure.
+
+#[total]
+fn record_keygen(log: &mut CryptoLog, purpose: Purpose, public: Vec<u8>)
+    requires { length log.old.entries < types.LOG_LIMIT }
+    ensures { log.new.id ≡ log.old.id }
+    ensures { log.new.entries ≡ log.old.entries ++ [ specs.sig.entry types.KeyGen purpose public [] [] true ] }
+{
+    append(log, entry(Op::KeyGen, purpose, public, Vec::new(), Vec::new(), true));
+}
+
+/// `generate_account`: an ACME account key (ML-DSA-65), from a seed ξ that `e` draws. Its entry's
+/// purpose is `Jws`.
+#[partial]
+pub fn generate_account<E: Entropy>(log: &mut CryptoLog, e: &mut E) -> Option<AccountKey>
+    ensures id { log.new.id ≡ log.old.id }
+    ensures made {
+        (k : List ℕ) → result ≡ Some k
+        → (length log.old.entries < types.LOG_LIMIT)
+          × (log.new.entries ≡ log.old.entries ++ [ specs.sig.entry types.KeyGen types.Jws k [] [] true ])
+    }
+    ensures none { result ≡ None → log.new.entries ≡ log.old.entries }
+    ensures full { types.LOG_LIMIT ≤ length log.old.entries → result ≡ None }
+{
+    if is_full(log) {
+        return None;
+    }
+    let seed = match e.draw() {
+        Some(rnd) => rnd.0,
+        None => return None,
+    };
+    let mut signing_key = [0u8; 4032];
+    let mut public = [0u8; 1952];
+    // H-WRAP-KEYGEN: the public key is what this one call wrote for the key's own seed.
+    mldsa::ml_dsa_65::generate_key_pair(seed, &mut signing_key, &mut public);
+    record_keygen(log, Purpose::Jws, copy(&public));
+    Some(AccountKey { seed, public: Public65(public) })
+}
+
+/// `generate_tls_leaf`: a TLS leaf key (ML-DSA-65). Its entry's purpose is `TlsServerCv`; the
+/// same key also self-signs its CSR (`CsrSelf`).
+#[partial]
+pub fn generate_tls_leaf<E: Entropy>(log: &mut CryptoLog, e: &mut E) -> Option<TlsLeafKey>
+    ensures id { log.new.id ≡ log.old.id }
+    ensures made {
+        (k : List ℕ) → result ≡ Some k
+        → (length log.old.entries < types.LOG_LIMIT)
+          × (log.new.entries ≡ log.old.entries ++ [ specs.sig.entry types.KeyGen types.TlsServerCv k [] [] true ])
+    }
+    ensures none { result ≡ None → log.new.entries ≡ log.old.entries }
+    ensures full { types.LOG_LIMIT ≤ length log.old.entries → result ≡ None }
+{
+    if is_full(log) {
+        return None;
+    }
+    let seed = match e.draw() {
+        Some(rnd) => rnd.0,
+        None => return None,
+    };
+    let mut signing_key = [0u8; 4032];
+    let mut public = [0u8; 1952];
+    // H-WRAP-KEYGEN: the public key is what this one call wrote for the key's own seed.
+    mldsa::ml_dsa_65::generate_key_pair(seed, &mut signing_key, &mut public);
+    record_keygen(log, Purpose::TlsServerCv, copy(&public));
+    Some(TlsLeafKey { seed, public: Public65(public) })
+}
+
+/// `generate_root`: the root key (ML-DSA-87). Its entry's purpose is `CertIssue`.
+#[partial]
+pub fn generate_root<E: Entropy>(log: &mut CryptoLog, e: &mut E) -> Option<RootKey>
+    ensures id { log.new.id ≡ log.old.id }
+    ensures made {
+        (k : List ℕ) → result ≡ Some k
+        → (length log.old.entries < types.LOG_LIMIT)
+          × (log.new.entries ≡ log.old.entries ++ [ specs.sig.entry types.KeyGen types.CertIssue k [] [] true ])
+    }
+    ensures none { result ≡ None → log.new.entries ≡ log.old.entries }
+    ensures full { types.LOG_LIMIT ≤ length log.old.entries → result ≡ None }
+{
+    if is_full(log) {
+        return None;
+    }
+    let seed = match e.draw() {
+        Some(rnd) => rnd.0,
+        None => return None,
+    };
+    let mut signing_key = [0u8; 4896];
+    let mut public = [0u8; 2592];
+    // H-WRAP-KEYGEN: the public key is what this one call wrote for the key's own seed.
+    mldsa::ml_dsa_87::generate_key_pair(seed, &mut signing_key, &mut public);
+    record_keygen(log, Purpose::CertIssue, copy(&public));
+    Some(RootKey { seed, public: Public87(public) })
+}
+
+/// `generate_intermediate`: the intermediate key (ML-DSA-87). Its entry's purpose is `CertIssue`.
+#[partial]
+pub fn generate_intermediate<E: Entropy>(log: &mut CryptoLog, e: &mut E) -> Option<IntermediateKey>
+    ensures id { log.new.id ≡ log.old.id }
+    ensures made {
+        (k : List ℕ) → result ≡ Some k
+        → (length log.old.entries < types.LOG_LIMIT)
+          × (log.new.entries ≡ log.old.entries ++ [ specs.sig.entry types.KeyGen types.CertIssue k [] [] true ])
+    }
+    ensures none { result ≡ None → log.new.entries ≡ log.old.entries }
+    ensures full { types.LOG_LIMIT ≤ length log.old.entries → result ≡ None }
+{
+    if is_full(log) {
+        return None;
+    }
+    let seed = match e.draw() {
+        Some(rnd) => rnd.0,
+        None => return None,
+    };
+    let mut signing_key = [0u8; 4896];
+    let mut public = [0u8; 2592];
+    // H-WRAP-KEYGEN: the public key is what this one call wrote for the key's own seed.
+    mldsa::ml_dsa_87::generate_key_pair(seed, &mut signing_key, &mut public);
+    record_keygen(log, Purpose::CertIssue, copy(&public));
+    Some(IntermediateKey { seed, public: Public87(public) })
+}
