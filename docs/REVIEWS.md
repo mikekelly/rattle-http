@@ -298,3 +298,37 @@ non-blocking corrections (the `jwk-extra` premises, plant bookkeeping, evidence 
 reproduction, D-J1 as frozen, 17 direct whole-body KATs) are made. **Disposition:** rattle-jose
 `docs/REVIEWS.md` ("C-R3"), commits `fb32517`, `890a3e6`, `ff76859` and the record commit. The
 driver is unchanged (josecli `abaf3354…`).
+
+## Final reviews (`astra-final-2026-12-20`): Astra 6.3 (high), final programme conformance reviews of the composition and the libraries
+
+**What was reviewed.** Clean checkouts at the gate's pinned revisions, in
+`/home/ubuntu/code/verify-final/`: rattle-http `a4a8f03` (the frozen documents with CR-1–CR-8,
+and `shared/`), rattle-cat `d4e4335`, rattle-pki `ef67e27`, rattle-jose `804f7a6`, rattle-sha2
+`sha256` `cd39a31`, rattle-tls `52af737`, rattle-http1 `1216dc8`, and Rattle's threat model at
+`3237c1496`. The composition review also read the phase-1 gate's report and observation files.
+Both were read-only: no builds, tests or network commands. Both finished at about 22:16 UTC.
+
+| Review | Scope | The run | Verdict |
+|---|---|---|---|
+| Composition (1 of 2) | T5, T5-deny, T5-lost and their implications against the code; F's integration code; the evidence and the gate | `/home/ubuntu/code/rattle/logs/astra-final-composition/` (`question.md`, `events.jsonl`, `verdict.md`, `runs/`) | **"Does not conform"**: findings 1–6 blocking, 7–16 should fix, 17 a note |
+| Libraries (2 of 2) | each library's claims table; the shared interfaces as amended by CR-1–CR-8; planted bugs; licences, donor records and reproduction | `/home/ubuntu/code/rattle/logs/astra-final-libraries/` (`question.md`, `events.jsonl`, `verdict.md`) | **"Does not conform"**: findings 1–4 blocking, 5–15 should fix, 16 a note |
+
+**What they confirm.** The three gate runs are credible integration successes. I-3 is supported,
+and I-1, I-2, I-4, I-7 and the composed RETRY are appropriately conservative at tested only. The
+signer's linear token, issuer binding, fresh-log result cases and serial agreement are
+substantive. All six requested pins matched. The sampled I1 equations, JOSE verification and
+nonce lemmas, SHA-256's input bound, the HTTP partition proofs and PKI validation framing agree
+with their contracts. No copied reference-only code was found.
+
+**What they find.** The composition claims are stronger than their evidence (I-5, I-6, and the
+paper composition's implementation premises), the I5 evidence contract is not met on every path,
+and there are observable departures from the frozen profile (JSON payloads, the signer's
+accounting, deviations). The libraries' issuer-binding contract, the TLS driver's known-answer
+closure, two mutation campaigns' isolation and a redistribution notice block conformance; the
+rest are claims-table, record and reproduction corrections.
+
+**Disposition:** CR-9 (WORKSTREAMS.md) rules on the findings. The frozen-document changes are
+applied in THEOREM.md, INTERFACES.md, ACME.md, PROFILE.md revision 6, README.md and
+`shared/README.md`. The code and record changes go to the leads (A/F, B, C, D and E), who record
+their dispositions in their own `docs/REVIEWS.md`. F's claims cite these reviews as
+`astra-final-2026-12-20`. **Not re-reviewed.**

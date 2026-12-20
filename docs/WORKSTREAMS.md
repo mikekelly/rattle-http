@@ -10,6 +10,108 @@ CONVENTIONS.
 
 Newest first. Each entry names the document, the section, and the workstreams that must act.
 
+**CR-9 (20 Dec, 22:50 UTC): the final reviews and their dispositions.** Astra's two final
+programme conformance reviews (REVIEWS.md, `astra-final-2026-12-20`: the composition, findings
+1–17, and the libraries, findings 1–16) both found **"Does not conform"** at the gate's pins.
+The three gate runs are credible integration successes. The findings concern the strength of
+the claims, the evidence contract and departures from the frozen profile. Below, "comp. n" and
+"lib. n" are the reviews' finding numbers.
+
+**Rulings on the frozen documents** (applied in this round):
+
+1. **I-5 and I-6 (comp. 1).** Both complete implications are **tested only**, pending (a) a
+   dispatcher postcondition connecting a successful certificate response to the authenticated
+   owner, the requested certificate and the exact chain, and (b) a dispatcher history refinement
+   connecting the authenticated finalize, the stored CSR, the signer's execution and the commit.
+   The component proofs stay Proved as separate statements: F's DER-store invariant and lookup
+   relation, and B's encoding. THEOREM.md's implications table gains a status column.
+2. **I-8 and the T5 composition (comp. 2).** THEOREM.md's ledger gains "Open implementation
+   refinements", which are not hypotheses about the world:
+   - **R-TLS-HIST**, the concrete TLS connection's history: one transcript decomposition shared
+     by `ValOk`, `CertEnd` and `DoneOk`, the application keys, a named validation time, and the
+     link from wire input to the engine's state (D's open items under CR-6);
+   - **R-APP**, the association of authenticated application bytes with HTTP requests and
+     responses on that connection (F's adapter ordering).
+
+   I-1, I-2 and I-4 stay tested only. I-8, I-D, I-L, T5, T5-deny and T5-lost are **reviewed,
+   conditional on R-TLS-HIST and R-APP**, with the reviewed argument stated apart from its
+   tested implementation premises. Published TLS security analyses are cited for the protocol,
+   not for this implementation.
+3. **T5-lost (comp. 9).** Prefix safety for interrupted runs; the exact recovery sequence only
+   when P reaches `Recovered`.
+4. **I-9 (comp. 10).** P signs two kinds of message with `K`: its CSR's CertificationRequestInfo
+   and TLS CertificateVerify inputs. The formats are distinguishable and the I1 purposes
+   (`CsrSelf`, `TlsServerCv`) distinct, so the signed-message conclusion stands. Attributing the
+   finalize to P needs the association of the order's account with P's generated key, now a
+   stated premise of T5 (3). Each paper step lists its inherited hypotheses or the implication
+   they come from. H-TAKEONCE joins T5's assumptions.
+5. **H-WRAP-SIGN and the bridge record (lib. 9).** The wrappers' postconditions prove `LogFull`
+   with the log unchanged; "no signing call at capacity" is H-WRAP-SIGN's reviewed call
+   behaviour, not proved. H-WRAP-* were reviewed in F-R1 at `edd4e79` (shared code `406fc52`).
+   The later `generate_*_from` KeyGen refactor (`e8a4c65`, measured at `fbe939b`) is recorded
+   separately: no review has recorded a verdict on it. THEOREM.md and `shared/README.md` now
+   agree with REVIEWS.md.
+6. **INTERFACES.md I2 (lib. 1 and 7).** `assemble` proves the supplied signing entry and
+   numeric issuer equality only; key and role binding live only in `issue_by_*` (CR-5). The
+   per-function refusals are recorded as built: root preparation can return `RunId` or
+   `Serial` and takes its issuer id from its token; intermediate preparation can return
+   `RunId`; raw leaf preparation requires a name of at most 253 bytes. `issue_by_*`'s
+   intended contract, as B lands it in CR-9: `Binding` exactly when the key or role does not
+   match, log unchanged; `Signing(e)` only with a valid binding.
+7. **INTERFACES.md I4, the signer (comp. 5).** The frozen rule stands: `Invoked` is recorded no
+   later than the signing call. F changes its signer to comply in this round. The stand-in
+   signer is test-only, and production `ca` must not link it.
+8. **ACME.md (comp. 15).** A lost newOrder reply ends enrollment: the client stops and the
+   orphan order expires. Injection by point is the in-memory harness `memrun`'s, which covers
+   all seven points; the command drivers inject only their scenario's own point
+   (`response_delivery` for `lost_reply`).
+9. **PROFILE.md revision 6 (comp. 15; still 27 identifiers, wording only).** D-T9 also covers
+   intentional unclean transport loss (the injected dropped finalize) and driver timeouts,
+   separately from the fatal-alert case, against RFC 9846 §6.1's `close_notify` requirement.
+   D-H2 adds `Upgrade`. D-H4 adds the 2,100-octet request line against RFC 9112 §3's
+   recommendation. The adapter row states the limits as built: 98,304 admitted bytes, 34,314
+   pending network bytes and 16,384 per `AppSend`, with F's tested driver limits beside the
+   table. D-A1 stays (simulated validation); the key authorization is computed and passed to
+   the policy, which F fixes in this round.
+10. **README.md (lib. 14).** The repository matrix with the final pins, H1–H12, schema v2 and
+    CR-1–CR-9, with historical results kept apart from the final-pin results.
+
+**Rulings sent to the leads** (code and records; each lead records its dispositions in its own
+`docs/REVIEWS.md`):
+
+- **F (A/F lead).**
+  - **I5 success-path observations (comp. 3).** The dispatcher and HTTPS components return
+    proved, operation-specific success observations, accumulated directly; negative cases show
+    that refusals cannot earn the items.
+  - **Payloads (comp. 4).** Decoded payloads go through C's bounded JSON parser, and row 12 is
+    implemented over its parsed objects: no byte templates, and no account-path bypass of the
+    payload parse.
+  - **The signer (comp. 5).** `Invoked` before the call; the stand-in in a test-only target.
+  - **The dispatcher's claims (comp. 6).** Narrowed to what is proved; the full run invariant
+    and dispatch trace are **Open**.
+  - **Evidence integrity and operational promises (comp. 11–16).** Observed connection facts
+    and distinguished closures (11); a bijection between successful external checks and server
+    records (12); correlated checks that refuse contradictions (13); transition evidence
+    without silent loss or misattribution (14); the key authorization passed to the policy
+    (15); the merged v2 evidence, manifest and completed build log archived with each gate
+    result (16).
+  - **Consequences of rulings 1–4.** The emitted claims and rattle-cat's README follow
+    THEOREM.md's statuses. The review id becomes `astra-final-2026-12-20` (comp. 17).
+- **B (PKI lead; lib. 1, 7).** The binding biconditional: `issue_by_*` prove `Binding` ↔ key or
+  role mismatch, with the log unchanged, and `Signing(e)` only with a valid binding, with a
+  plant that signs on mismatch. Records: the `same_issuer` precondition and the root AKI
+  wording in the README, and the other record findings that name rattle-pki (lib. 8, 9,
+  12–14).
+- **C (JOSE lead; lib. 3, 4).** Rerun the affected mutation plants in disposable copies and
+  make the scripts refuse the shared checkout; add the RFC 9964 BSD code-component notice for
+  the three extracts.
+- **D (TLS lead; lib. 2, 5, 6, 15).** Add the record known answers to `tlscli`'s closure; name
+  the proved client result `CFacts` throughout; list the remaining obligations as Open (they
+  are R-TLS-HIST's content); complete NOTICE and the donor register.
+- **E (HTTP/1.1 lead; lib. 10).** Two README phrases: "exactly once" on arbitrary traces
+  becomes the conditional theorem, and "nothing after a Fail" becomes "no subsequent dispatch
+  or delivery".
+
 **CR-8 (20 Dec, 20:55 UTC): rulings on F-CR6–F-CR9.**
 
 - **F-CR6, approved.** Evidence schema v2 as built (rattle-cat `evidence/SCHEMA-V2.md`,
