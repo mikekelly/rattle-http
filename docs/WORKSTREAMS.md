@@ -64,6 +64,24 @@ revision 2, §13). None blocks a running workstream.
   carries the key, and returns `IssuedCertificate` (it cannot fail: the precondition is the whole
   condition). B also provides `issue_by_root` and `issue_by_intermediate` (one `sign_tbs_*` call
   and the assembly, with the exact log suffix), which F's signer may use.
+- **B-CR6 (INTERFACES.md I2/I4, issuer binding; affects F; after Astra B-R2 finding 5).** B binds
+  every serial token to a numeric issuer id (`IssuerIds`, one counter per id) and every prepared
+  TBS to the `IssuerInfo` it was prepared under, and its `issue_by_*` record the signing key's
+  public key. B does not yet prove that the signing key is the key whose identifier the
+  `IssuerInfo` carries. Proposed split: B adds the issuer's public key to `IssuerInfo` and
+  requires `k.public ≡ issuer.public` in `issue_by_*` (next B session); until then it is an
+  explicit F obligation that the signer pairs each key with its own `IssuerInfo` (a mismatch is
+  caught by `validate_server`: AKI ≠ SKI or `BadSignature`, never accepted).
+- **B-CR7 (PROFILE.md "Deviations", X.509; extends B-CR2; affects all; B-R2 finding 14).** Also
+  declare, as accepted-input restrictions of the validator: CN attribute values only as
+  UTF8String (not PrintableString); key identifiers (SKI, AKI keyIdentifier) of exactly 20 octets;
+  basicConstraints pathLenConstraint below 128; keyUsage of one octet. None affects a certificate
+  B or a conforming OpenSSL configuration generates.
+- **B-CR8 (INTERFACES.md I2 `CsrError` meanings; affects A, F; B-R2 finding 15).** As built,
+  `Malformed` is "not the exact DER CertificationRequest envelope" and every refusal inside a
+  well-formed envelope (inner DER included) is `UnsupportedProfile`. All four map to `badCSR`,
+  so A and F are unaffected; B proposes recording these meanings rather than splitting inner DER
+  errors out.
 - **B-note (slice lock, as F-CR4).** B's builds use `rattle-pki/tools/b`, which runs Bazel under
   `slice-lock` with `9>&-`, so the server does not inherit the lock.
 
