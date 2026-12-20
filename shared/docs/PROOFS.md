@@ -34,7 +34,7 @@ no `prove!`.
 
 ## Planted bugs
 
-`tests/mutations.py N` applies bug N as exact patches. Revision `189eaac` (branch `shared-r1`)
+`tests/mutations.py N` applies bug N as exact patches. Revision `e8a4c65` (branch `shared-r1`, rebased unchanged in `shared/` from `189eaac`)
 was measured in a disposable worktree, `/home/ubuntu/code/rattle-http-shared-w`, with its own
 output base (removed afterwards):
 
@@ -91,7 +91,7 @@ whether the tests alone notice, and that the planted path runs.
 | d3t **twin only**: 64-octet labels allowed | `specs/Dns.antt` | proof: the known answer `refuses_64_octet_label` | — |
 | d4t **twin only**: all-digit last label allowed | `specs/Dns.antt` | proof: `refuses_digits_last`, `refuses_ipv4` | — |
 
-Every proved-build result above is from `189eaac`. Results marked (406fc52) in the last column
+Every proved-build result above is from `e8a4c65` (= `189eaac` before the rebase). Results marked (406fc52) in the last column
 were measured on that revision, where those plants and the code they touch are the same.
 
 **No bug is caught by neither.** 5d and 2e are caught only by proofs; 8a and 8b only by the

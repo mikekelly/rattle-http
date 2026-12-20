@@ -34,7 +34,7 @@ for t in vectors capacity protocol operations purposes dns; do python3 -I tests/
 `user.bazelrc` (untracked) holds the two lines of CONVENTIONS.md. Plant bugs only in a disposable
 worktree (`tests/mutations.py`, `docs/PROOFS.md`).
 
-**Last result (20 December 2026, revision `189eaac` and its documentation).** Rattle `3237c149`, compiler SHA-256 `f33002fb…47e0`;
+**Last result (20 December 2026, revision `e8a4c65` and its documentation).** Rattle `3237c149`, compiler SHA-256 `f33002fb…47e0`;
 `rattle_mldsa` `f36032f3`, `rattle_sha3` `74185faa`. The build exits 0; `bazel-bin/cli/demo`
 has SHA-256 `4490aafa85a5b872d4037de9c3675152b113135005f5b7e70f7548c815fea0c3`. Tests:
 
