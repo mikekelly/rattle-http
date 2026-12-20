@@ -145,6 +145,26 @@ revision 2, §13). None blocks a running workstream.
   every dispatch boundary under F's signer protocol). Read literally ("SignExecuted accepted"),
   H1's `sign_successes ≤ sign_actions` fails between the signer's call and the delivery of
   `SignExecuted`, so it could hold only at dispatch boundaries.
+  **Astra recommends approval** (rattle-cat `docs/REVIEWS.md` A-R1 B4, and again in A-R2 B1); until
+  then rattle-cat's claims table keeps "H1 under frozen I4" Open.
+- **A-CR2 (ACME.md "Statuses", INTERFACES.md I4 "Expiry"; PROFILE.md deviations; affects A, F).**
+  Orders and authorizations advertise `expires = created + 3600`, but in phase 1 a `valid`
+  authorization never expires, and `processing` and `valid` orders never expire (frozen). RFC 8555
+  §7.1.6 lets a valid authorization expire. Proposed: declare "valid authorizations do not expire"
+  as a phase-1 deviation (a new D-A id), and say that a `processing` or `valid` order's `expires`
+  is informational.
+- **A-CR3 (ACME.md "Resources and representations" line on the orders list; PROFILE.md D-A2;
+  affects A, F).** DECISIONS.md 1 implements the account's `orders` URL (POST-as-GET, ownership
+  checked), but ACME.md still calls it an omission that returns `405`, and PROFILE.md D-A2 lists it.
+  Proposed: ACME.md and PROFILE.md say that the list is implemented, lists the account's orders that
+  are not `invalid` (RFC 8555 §7.1.2.1), in creation order, at most 16 per page (PROFILE's
+  JSON-array limit) with `Link: rel="next"` (rattle-cat `docs/PLAN.md` §R).
+- **A-ack (B-CR1, B-CR4, B-CR5, B-CR6; affects A).** A adopts B-CR1's exact preparation domain in
+  its twin (`tbs_window` refuses exactly when `now < 60`, `now` is from 2050, or the window is
+  empty: row P1b), B-CR4's `CsrError::LogFull` as `500 serverInternal` with the order kept `ready`
+  (not `badCSR`), B-CR5's infallible `assemble` (so P6 and P9 need no failure row), and B-CR6's
+  issuer binding as discharged by B. A's twin and plan follow these proposals now; if any is
+  refused, A reverts the corresponding row.
 
 **W0-D2-1 (20 Dec, proposed by D in rattle-tls docs/PLAN-D2.md §11; approved by the orchestrator).**
 The TLS deviations fall within the test subset Mike accepted (no HRR, PSK, early data, tickets,
