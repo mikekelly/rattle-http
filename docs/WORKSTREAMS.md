@@ -10,6 +10,17 @@ CONVENTIONS.
 
 Newest first. Each entry names the document, the section, and the workstreams that must act.
 
+**CR-7 (20 Dec, about 20:00 UTC): C-CR1–C-CR4 approved as built.** Applied in INTERFACES.md
+("C's result", as built), ACME.md rows 4 and 10, and PROFILE.md (deviation D-J1; 27 identifiers
+now, within schema v2's 32).
+
+- **C-CR1.** `JwsError::LogFull` → `500 serverInternal`, decided after the verdict and before the
+  signature, log unchanged (as B-CR4).
+- **C-CR2.** Row 10 names the wrong key form, `400 malformed`, after row 9 and before the lookup.
+- **C-CR3.** Deviation **D-J1**, closed JOSE member sets.
+- **C-CR4.** One bounded parser decides both the verdict and whether a nonce is identified, so F's
+  nonce handling cannot disagree with C. F adds C's listed integration cases to its traces.
+
 **CR-6 (20 Dec, about 19:50 UTC): D2 handoff and two PLAN-D2 §4 corrections.**
 
 - **Conditional handoff.** D2 at rattle-tls `acb9b6e` (driver `b2a91866…`; Astra D2 review accepted

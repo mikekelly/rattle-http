@@ -68,13 +68,13 @@ The first check that fails decides the response. Every row carries a fresh `Repl
 | 1 | Method allowed on the route (F). Resources that need authentication refuse GET. | `405` with `Allow` (`malformed` problem for ACME resources) |
 | 2 | `Content-Type: application/jose+json` (F) | `415` |
 | 3 | Body within limits (F) | `413` |
-| 4 | Bounded parse of the protected header (F, through C's decoder) | `400 malformed`. No nonce identified. |
+| 4 | Bounded parse of the protected header (F, through C's decoder): the body is at most 32,768 bytes and a document of the JSON subset whose value is an object with a `protected` string, canonical base64url of at most 4,096 bytes, whose bytes are a subset document that is an object (CR-7, C-CR4) | `400 malformed`. No nonce identified. |
 | 5 | **Nonce invalidated now** (F). A missing, unknown or already-used nonce. A malformed base64url nonce. | `400 badNonce`, with a fresh usable nonce, for missing, unknown or used. `400 malformed` for a malformed nonce. |
 | 6 | `alg` is `ML-DSA-65` (C) | `400 badSignatureAlgorithm`, with `algorithms: ["ML-DSA-65"]` |
 | 7 | `jwk` is a valid AKP ML-DSA-65 public key (C) | `400 badPublicKey` |
 | 8 | Header and envelope well-formed, with exactly one of `jwk` or `kid` (C) | `400 malformed` |
 | 9 | Protected `url` equals the advertised URL exactly (C) | `401 unauthorized`, with `WWW-Authenticate: ACME` per RFC 9110 §11.6.1 / §15.5.2 |
-| 10 | `kid` resolves to an existing account (F) | `400 accountDoesNotExist` |
+| 10 | The key form is right (`jwk` only on newAccount, `kid` elsewhere; RFC 8555 §6.2), then `kid` resolves to an existing account (F, through C's `KeyLookup`) | `400 malformed` for the wrong form (CR-7, C-CR2); `400 accountDoesNotExist` |
 | 11 | Signature verifies (C, through I1) | `401 unauthorized` (with `WWW-Authenticate`) |
 | 12 | Typed payload decode (F):<br>• POST-as-GET is exactly the empty payload.<br>• A challenge response is **any JSON object**, its members ignored (§7.5.1). Our client always sends `{}`.<br>• newOrder and finalize refuse unknown members.<br>• newAccount for a known key ignores every field. | `400 malformed` |
 | 13 | The principal owns the resource, checked before any status is disclosed (A, H9) | `403 unauthorized` (`404` for an unknown resource id) |

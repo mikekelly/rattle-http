@@ -607,6 +607,15 @@ pub fn verify_jws(log: &mut CryptoLog, body: &[u8], expected_url: &[u8], keys: &
 `specs.jws.decode` is the exact decoder of the JOSE profile: original components, duplicate-free
 members, and `jwk` xor `kid`.
 
+**As built (CR-7).** `JwsError = Refused(Refusal) | LogFull | BadSignature`, with `Refusal` one of
+`Unreadable`, `BadSignatureAlgorithm`, `BadPublicKey`, `Malformed`, `WrongUrl`, `WrongKeyForm`,
+`AccountDoesNotExist` (ACME.md rows 4 and 6–10). `LogFull` is returned when the pre-signature
+verdict passed and the log is at `LOG_LIMIT`, with the log unchanged and no signature check; F
+maps it to `500 serverInternal` (C-CR1). Whether the protected header, and so the nonce, is
+identified is decided by the same bounded parser as the verdict (C-CR4, ACME.md row 4): a body
+outside the JSON subset identifies no nonce, and a defect the subset accepts does not prevent
+identification.
+
 ## I5. Evidence
 
 The machine-checkable schema (v1, revised before first use in Wave 0 revision 2) and the

@@ -361,6 +361,7 @@ Each one is declared in the evidence's `run.profile.deviations` record and in th
    - **D-H4 Server strictness.** Empty lines before a request line are not skipped (RFC 9112 §2.2 SHOULD); any version other than `HTTP/1.1` gets `501` rather than §15.6.6's `505`, which is outside I3's status set.
    - **D-H5 400 versus 501.** Exact for origin-form, asterisk-form (OPTIONS only), the Transfer-Encoding coding order (`chunked` last and once → `501`, else `400`) and the token lists. Coarser than RFC 3986/9110 for the inner grammar of absolute- and authority-form targets (some invalid ones get `501`, not `400`) and for parameterised transfer codings and expectations (`400`, not `501`). Nothing is accepted or dispatched either way.
 5. **PEM (D-P1).** Our client accepts only the strict LF form above.
+6. **JOSE (D-J1, CR-7).** Closed member sets: the flattened envelope exactly `protected`/`payload`/`signature`, the protected header exactly `alg`/`nonce`/`url` and one of `jwk`/`kid`, the AKP `jwk` exactly `kty`/`alg`/`pub`; any other member is refused (ACME.md rows 7–8), against RFC 7515 §4 and §7.2.1–7.2.2 and RFC 7517 §4, which require a recipient to ignore unrecognised members.
 
 ## Deferred to phase 2
 
