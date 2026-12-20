@@ -550,8 +550,9 @@ specification.
 | H12 | **Reserved names.** `cat.test` belongs to bootstrap only. newOrder for a reserved name is refused (`rejectedIdentifier`), and no reservation, `PolicyRequest` or `prepare_leaf` input ever names one. Phase 1 issues ACME certificates only for `example.test`. |
 
 **Expiry.** Pending and ready orders, and pending authorizations, expire 1 h after creation and
-become `invalid`. `processing` (including Uncertain) and `valid` orders do not expire. A
-`valid` order's certificate stays available for the issuer's lifetime.
+become `invalid`. `processing` (including Uncertain) and `valid` orders, and `valid`
+authorizations, do not expire (D-A6, CR-2); their `expires` is informational. A `valid` order's
+certificate stays available for the issuer's lifetime.
 
 **The complete transition table is frozen in A's plan.** It covers input × pre-state × guard ×
 state change × effect × reply, including fault inputs and out-of-state inputs. A's first

@@ -1,6 +1,6 @@
 # Phase-1 profile
 
-Frozen by Wave 0, 20 December 2026, **revision 5** (CR-1 in WORKSTREAMS.md: deviations D-X3–D-X5, D-H4 and D-H5, D-H3 extended, the serial-length wording). Revision 4 applied W0-D2-1 (TLS deviations D-T1–D-T9 and deviation identifiers; per-operation `CryptoLog` limit). Revision 2 followed Astra's Wave 0 review (REVIEWS.md W0-R1) and changed CCS and SNI, the DNS rules, the size table, the deviations, the HTTP dispositions and PEM. Revision 3 followed its re-review (W0-R2) and covers reserved names, the bootstrap pin, serial length, the request-target limit and challenge responses. This is the one profile that every phase-1 run uses: the
+Frozen by Wave 0, 20 December 2026, **revision 5** (CR-1 in WORKSTREAMS.md: deviations D-X3–D-X5, D-H4 and D-H5, D-H3 extended, the serial-length wording; CR-2: D-A6, the orders list in D-A2). Revision 4 applied W0-D2-1 (TLS deviations D-T1–D-T9 and deviation identifiers; per-operation `CryptoLog` limit). Revision 2 followed Astra's Wave 0 review (REVIEWS.md W0-R1) and changed CCS and SNI, the DNS rules, the size table, the deviations, the HTTP dispositions and PEM. Revision 3 followed its re-review (W0-R2) and covers reserved names, the bootstrap pin, serial length, the request-target limit and challenge responses. This is the one profile that every phase-1 run uses: the
 TLS, ACME, JOSE, PKI and HTTP choices, and the size limits. A change goes through
 [CONVENTIONS.md, "Changing a frozen document"](CONVENTIONS.md#changing-a-frozen-document).
 
@@ -343,10 +343,11 @@ Each one is declared in the evidence's `run.profile.deviations` record and in th
 
 2. **ACME.**
    - **D-A1 Challenges.** The `http-01` challenge is **simulated**: no provisioning, and no validation by HTTP GET on port 80 (RFC 8555 §8.3). No domain control is established.
-   - **D-A2 Missing POST-as-GET support.** The directory and newNonce do not accept POST-as-GET, against §6.3. They answer `405` with `Allow`. The account `orders` list answers `405`.
+   - **D-A2 Missing POST-as-GET support.** The directory and newNonce do not accept POST-as-GET, against §6.3. They answer `405` with `Allow`. (The account `orders` list is implemented: DECISIONS.md 1, CR-2.)
    - **D-A3 Algorithms.** ES256 is not supported, against §6.2's mandatory-to-implement requirement.
    - **D-A4 Omitted operations.** No `revokeCert`, `keyChange`, `onlyReturnExisting`, `contact` or account deactivation.
    - **D-A5 Orders.** One identifier per order, and only already-canonical lower-case DNS identifiers. Unknown members of newOrder and finalize payloads are refused.
+   - **D-A6 Lifetimes.** `valid` authorizations and `processing` or `valid` orders never expire within a run, although they advertise `expires` (RFC 8555 §7.1.6 lets a valid authorization expire). Their `expires` is informational.
 3. **X.509.**
    - **D-X1 Name comparison.** Names are compared byte for byte, not under RFC 5280 §7.1's rules.
    - **D-X2 Path validation.** Only the exact two-certificate profile, with no revocation checking (a private, ephemeral PKI) and no extension outside the profile's exact sets.

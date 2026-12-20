@@ -10,6 +10,16 @@ CONVENTIONS.
 
 Newest first. Each entry names the document, the section, and the workstreams that must act.
 
+**CR-2 (20 Dec, about 18:00 UTC): A-CR2 and A-CR3 approved as built.** Applied in ACME.md,
+INTERFACES.md I4 "Expiry" and PROFILE.md revision 5.
+
+- **A-CR2.** New deviation **D-A6 Lifetimes**: `valid` authorizations and `processing` or `valid`
+  orders never expire within a run; their advertised `expires` is informational. Runs are
+  ephemeral, so nothing observable outlives the advertised time. 26 deviation identifiers now.
+- **A-CR3.** The account `orders` list is implemented (DECISIONS.md 1): owner-only POST-as-GET,
+  the orders that are not `invalid`, in creation order, 16 per page with `Link: rel="next"`.
+  D-A2 no longer lists it.
+
 **CR-1 (20 Dec, about 17:45 UTC): the orchestrator's rulings on E-CR1–3, B-CR1–8, F-CR1–4 and
 A-CR1.** All approved as built, with the wording below. Applied in INTERFACES.md (CR-1 marks),
 PROFILE.md revision 5 and THEOREM.md's ledger. No running workstream has to change code.

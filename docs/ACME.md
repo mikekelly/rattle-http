@@ -27,8 +27,9 @@ chall:  pending ──(ack {})──► processing ──(ValidateChallenge resu
 - While a challenge is `processing`, its authorization is still `pending` (RFC 8555 §7.1.6).
 - Pending and ready orders, and pending authorizations, expire 1 h after creation and become
   `invalid`, with `expires` set at creation.
-- `processing` and `valid` orders do not expire. A valid order's certificate stays available
-  for the issuer's lifetime.
+- `processing` and `valid` orders, and `valid` authorizations, do not expire (D-A6, CR-2). Their
+  `expires` is informational. A valid order's certificate stays available for the issuer's
+  lifetime.
 - Expiry is applied first in any transition, at the `now` that F sampled.
 
 **Within one dispatch.**
@@ -142,7 +143,7 @@ counters shown.
 A's and F's plans freeze the typed request and response contracts, with canonical examples.
 These must include the following:
 
-- **The account object.** `status`, and an `orders` URL. The orders list is an omission in phase 1: its URL is advertised and returns `405`.
+- **The account object.** `status`, and an `orders` URL. The orders list is implemented (DECISIONS.md 1, CR-2): POST-as-GET by the owner only; the account's orders that are not `invalid` (RFC 8555 §7.1.2.1), in creation order, at most 16 per page with `Link: rel="next"` (rattle-cat `docs/PLAN.md` §R).
 - **Order creation.** `Location` on newOrder.
 - **The order object.** `status`, `expires`, the immutable `identifiers` and `authorizations` arrays, `finalize`, `certificate` and `error`.
 - **The authorization object.** `identifier`, `status`, `expires` and `challenges`.
