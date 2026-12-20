@@ -1,0 +1,69 @@
+-- Canonical DNS names (INTERFACES.md §0): `Canonical b` holds exactly when all of these hold:
+--   b is lower-case ASCII letters, digits, `-` and `.`;
+--   labels are 1 to 63 octets and do not begin or end with `-`;
+--   no label begins with `xn--` (A-labels are refused in phase 1);
+--   there are at least two labels, and the last is not all digits (no IP literals);
+--   the total is at most 253 octets, with no trailing dot and no `*`.
+-- Splitting at each `.` gives the labels, so a trailing dot or two dots in a row give an empty
+-- label, and `*` is not a label's octet.
+
+from Prim.Native.Nat use ℕ
+from RattleGenerated.Prelude use
+    Bool, List, None, Some, [], cond, eqb, false, leb, length, not, true, ◌&&◌, ◌++◌, ◌-◌,
+    ◌+◌, ◌||◌, ◌∷◌, ◌≡◌
+from native.List use get_elem?
+
+-- An octet of a label: a lower-case letter, a digit or `-`.
+abbrev pub is_digit : ℕ → Bool
+is_digit c = leb 48 c && leb c 57
+
+abbrev pub is_ldh : ℕ → Bool
+is_ldh c = (leb 97 c && leb c 122) || (is_digit c || eqb c 45)
+
+abbrev pub all : (ℕ → Bool) → List ℕ → Bool
+all p [] = true
+all p (c ∷ cs) = p c && all p cs
+
+-- Whether the octet at index i is c.
+abbrev pub is_at : List ℕ → ℕ → ℕ → Bool
+is_at l i c = elim (get_elem? l i) [ None ↦ false | Some x ↦ eqb x c ]
+
+-- The labels: b split at each `.`, from the left; `cur` is the label read so far.
+abbrev pub split_from : List ℕ → List ℕ → List (List ℕ)
+split_from cur [] = [ cur ]
+split_from cur (c ∷ rest) = cond (eqb c 46) (cur ∷ split_from [] rest) (split_from (cur ++ [ c ]) rest)
+
+abbrev pub labels : List ℕ → List (List ℕ)
+labels b = split_from [] b
+
+-- A label: 1 to 63 octets, each a letter, digit or `-`; not beginning or ending with `-`; not
+-- beginning with `xn--`.
+abbrev pub label_ok : List ℕ → Bool
+label_ok l =
+  leb 1 (length l) && (leb (length l) 63 && (all is_ldh l
+  && (not (is_at l 0 45) && (not (is_at l (length l - 1) 45)
+  && not (is_at l 0 120 && (is_at l 1 110 && (is_at l 2 45 && is_at l 3 45)))))))
+
+abbrev pub labels_ok : List (List ℕ) → Bool
+labels_ok [] = true
+labels_ok (l ∷ ls) = label_ok l && labels_ok ls
+
+-- The last label (none if there are no labels).
+abbrev pub last_label : List (List ℕ) → List ℕ
+last_label ls = elim (get_elem? ls (length ls - 1)) [ None ↦ [] | Some l ↦ l ]
+
+abbrev pub canonical : List ℕ → Bool
+canonical b =
+  leb (length b) 253 && (labels_ok (labels b)
+  && (leb 2 (length (labels b)) && not (all is_digit (last_label (labels b)))))
+
+abbrev pub Canonical : List ℕ → Type 0
+Canonical b = canonical b ≡ true
+
+-- `dns_name_from_wire`: A–Z to a–z (RFC 9525 §6 compares DNS names case-insensitively in ASCII).
+abbrev pub lower : ℕ → ℕ
+lower c = cond (leb 65 c && leb c 90) (c + 32) c
+
+abbrev pub lowered : List ℕ → List ℕ
+lowered [] = []
+lowered (c ∷ cs) = lower c ∷ lowered cs

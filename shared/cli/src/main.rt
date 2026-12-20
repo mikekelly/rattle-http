@@ -27,6 +27,15 @@
 //!   (N at most 100000). Prints how many signed, the last outcome (`signed`, an error's name, or
 //!   `none`), and the log's length after them.
 //!
+//! - `purposes NAME MSG`: in one log, the four role keys from `FixtureEntropy` named NAME, and
+//!   for each purpose a signature by its wrapper, its verification, and the verification of it
+//!   with its first byte changed: Jws (protected = payload = MSG), CsrSelf (CRI = MSG),
+//!   TlsServerCv (TH = 48 octets of 0x5a), CertIssue by the root and by the intermediate (TBS =
+//!   MSG); then the Jws signature verified as a CsrSelf one. Prints the eleven answers and the
+//!   log's length; or `keygen-failed`, `entropy-failed`, or the signing error's name.
+//! - `dns NAME`: NAME's bytes through `dns_name` and through `dns_name_from_wire`. Prints, for
+//!   each, the name's bytes or `refused`.
+//!
 //! Byte strings are in hex, read in either case and printed in lower case; CRI and NAME are `-`
 //! for no bytes, and no field may be empty. Fields are split by single spaces. Empty lines are
 //! skipped. At a malformed line it stops, with exit status 2. An input or output error gives
@@ -35,8 +44,9 @@
 #![targets("x86_64-linux")]
 #![never_panics]
 
-use rattle_http_shared::keys::{Entropy, FixtureEntropy, Public65, Sig65};
-use rattle_http_shared::sig::LogIds;
+use rattle_http_shared::dns::{self, DnsNameSet};
+use rattle_http_shared::keys::{Entropy, FixtureEntropy, Public65, Sig65, Sig87};
+use rattle_http_shared::sig::{self, LogIds};
 use rattle_http_shared::SignError;
 use shared_demo::Operation;
 
@@ -383,6 +393,107 @@ fn fillsign(ids: &mut LogIds, name: &[u8], cri: &[u8], n: &[u8]) -> Option<Vec<u
     Some(out)
 }
 
+/// The signature with its first byte changed.
+fn changed65(sig: &Sig65) -> Sig65 {
+    let mut bytes = sig.to_bytes();
+    bytes[0] ^= 1;
+    Sig65::from_bytes(bytes)
+}
+
+fn changed87(sig: &Sig87) -> Sig87 {
+    let mut bytes = sig.to_bytes();
+    bytes[0] ^= 1;
+    Sig87::from_bytes(bytes)
+}
+
+/// Appends a word and a space.
+fn push_word(out: &mut Vec<u8>, word: &[u8]) {
+    out.extend_from_slice(word);
+    out.push(b' ');
+}
+
+/// `purposes NAME MSG`
+fn purposes(ids: &mut LogIds, name: &[u8], msg: &[u8]) -> Option<Vec<u8>> {
+    let name = text::unhex_or_empty(name)?;
+    let msg = text::unhex_or_empty(msg)?;
+    let msg = msg.as_slice();
+    let mut e = FixtureEntropy::new(name.as_slice());
+    let mut log = sig::new_log(ids);
+    let account = match sig::generate_account(&mut log, &mut e) {
+        Some(k) => k,
+        None => return Some(word_line(b"keygen-failed")),
+    };
+    let leaf = match sig::generate_tls_leaf(&mut log, &mut e) {
+        Some(k) => k,
+        None => return Some(word_line(b"keygen-failed")),
+    };
+    let root = match sig::generate_root(&mut log, &mut e) {
+        Some(k) => k,
+        None => return Some(word_line(b"keygen-failed")),
+    };
+    let intermediate = match sig::generate_intermediate(&mut log, &mut e) {
+        Some(k) => k,
+        None => return Some(word_line(b"keygen-failed")),
+    };
+    let th = [0x5au8; 48];
+    let mut out = Vec::new();
+
+    let rnd = match e.draw() { Some(r) => r, None => return Some(word_line(b"entropy-failed")) };
+    let jws = match sig::sign_jws(&mut log, &account, msg, msg, rnd) { Ok(s) => s, Err(err) => return Some(word_line(error_word(err))) };
+    push_word(&mut out, verdict_word(sig::verify_jws(&mut log, &account.public_key(), msg, msg, &jws)));
+    push_word(&mut out, verdict_word(sig::verify_jws(&mut log, &account.public_key(), msg, msg, &changed65(&jws))));
+
+    let rnd = match e.draw() { Some(r) => r, None => return Some(word_line(b"entropy-failed")) };
+    let csr = match sig::sign_csr(&mut log, &leaf, msg, rnd) { Ok(s) => s, Err(err) => return Some(word_line(error_word(err))) };
+    push_word(&mut out, verdict_word(sig::verify_csr_sig(&mut log, &leaf.public_key(), msg, &csr)));
+    push_word(&mut out, verdict_word(sig::verify_csr_sig(&mut log, &leaf.public_key(), msg, &changed65(&csr))));
+
+    let rnd = match e.draw() { Some(r) => r, None => return Some(word_line(b"entropy-failed")) };
+    let cv = match sig::sign_tls_cv(&mut log, &leaf, &th, rnd) { Ok(s) => s, Err(err) => return Some(word_line(error_word(err))) };
+    push_word(&mut out, verdict_word(sig::verify_tls_cv(&mut log, &leaf.public_key(), &th, &cv)));
+    push_word(&mut out, verdict_word(sig::verify_tls_cv(&mut log, &leaf.public_key(), &th, &changed65(&cv))));
+
+    let rnd = match e.draw() { Some(r) => r, None => return Some(word_line(b"entropy-failed")) };
+    let by_root = match sig::sign_tbs_root(&mut log, &root, msg, rnd) { Ok(s) => s, Err(err) => return Some(word_line(error_word(err))) };
+    push_word(&mut out, verdict_word(sig::verify_tbs(&mut log, &root.public_key(), msg, &by_root)));
+    push_word(&mut out, verdict_word(sig::verify_tbs(&mut log, &root.public_key(), msg, &changed87(&by_root))));
+
+    let rnd = match e.draw() { Some(r) => r, None => return Some(word_line(b"entropy-failed")) };
+    let by_intermediate = match sig::sign_tbs_intermediate(&mut log, &intermediate, msg, rnd) { Ok(s) => s, Err(err) => return Some(word_line(error_word(err))) };
+    push_word(&mut out, verdict_word(sig::verify_tbs(&mut log, &intermediate.public_key(), msg, &by_intermediate)));
+    push_word(&mut out, verdict_word(sig::verify_tbs(&mut log, &intermediate.public_key(), msg, &changed87(&by_intermediate))));
+
+    push_word(&mut out, verdict_word(sig::verify_csr_sig(&mut log, &account.public_key(), msg, &jws)));
+    push_decimal(&mut out, log.len());
+    out.push(b'\n');
+    Some(out)
+}
+
+/// Appends the name's bytes in hex, or `refused`.
+fn push_name(out: &mut Vec<u8>, name: Option<dns::DnsName>) {
+    match name {
+        Some(name) => {
+            let bytes = name.to_vec();
+            let set = DnsNameSet::one(name);
+            if set.len() == 1 {
+                text::push_hex(out, bytes.as_slice());
+            }
+        }
+        None => out.extend_from_slice(b"refused"),
+    }
+}
+
+/// `dns NAME`
+fn dns_request(name: &[u8]) -> Option<Vec<u8>> {
+    let name = text::unhex_or_empty(name)?;
+    let mut out = Vec::new();
+    push_name(&mut out, dns::dns_name(name.as_slice()));
+    out.push(b' ');
+    push_name(&mut out, dns::dns_name_from_wire(name.as_slice()));
+    out.push(b'\n');
+    Some(out)
+}
+
 /// The line to print for one line of input, or None if it is malformed.
 fn answer(ids: &mut LogIds, line: &[u8]) -> Option<Vec<u8>> {
     let mut text = line;
@@ -406,6 +517,12 @@ fn answer(ids: &mut LogIds, line: &[u8]) -> Option<Vec<u8>> {
     }
     if n == 5 && text::same(word, b"operation") {
         return operation(ids, fields[1].as_slice(), fields[2].as_slice(), fields[3].as_slice(), fields[4].as_slice());
+    }
+    if n == 3 && text::same(word, b"purposes") {
+        return purposes(ids, fields[1].as_slice(), fields[2].as_slice());
+    }
+    if n == 2 && text::same(word, b"dns") {
+        return dns_request(fields[1].as_slice());
     }
     if n == 3 && text::same(word, b"signverify") {
         return signverify(ids, fields[1].as_slice(), fields[2].as_slice());

@@ -1,7 +1,10 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Rattle.rattle_http_shared.crate.given use sig-copy-given, sig-jws_message-given, sig-tls_cv_message-given
+from Rattle.rattle_http_shared.crate.given use
+    dns-all_digits-given, dns-all_ldh-given, dns-labels_ok-given, dns-lowered-given, dns-split_labels-given,
+    sig-copy-given, sig-jws_message-given, sig-tls_cv_message-given
+from Rattle.rattle_http_shared.specs.Dns use all, is_digit, is_ldh, labels, labels_ok, lowered, split_from
 from Rattle.rattle_http_shared.specs.Msg use jws, tls_cv, tls_cv_label
 from RattleGenerated.Prelude use List, ℕ, ◌++◌, ◌∷◌, ◌≡◌
 from native.List use replicate
@@ -21,4 +24,31 @@ abbrev pub sig-tls_cv_message {𝓁} : sig-tls_cv_message-given {𝓁, _}
 sig-tls_cv_message = record {
   loop-b = λ now. now.out ++ now.b-iterator ≡ replicate 64 32 ++ tls_cv_label;
   loop-b-2 = λ now. now.out ++ now.b-iterator ≡ tls_cv now.th.now;
+}
+
+-- What is left decides: all that came before passed.
+abbrev pub dns-all_ldh {𝓁} : dns-all_ldh-given {𝓁, _}
+dns-all_ldh = record {
+  loop-c = λ now. all is_ldh now.l.now ≡ all is_ldh now.c-iterator;
+}
+
+abbrev pub dns-all_digits {𝓁} : dns-all_digits-given {𝓁, _}
+dns-all_digits = record {
+  loop-c = λ now. all is_digit now.l.now ≡ all is_digit now.c-iterator;
+}
+
+abbrev pub dns-labels_ok {𝓁} : dns-labels_ok-given {𝓁, _}
+dns-labels_ok = record {
+  loop-l = λ now. labels_ok now.ls.now ≡ labels_ok now.l-iterator;
+}
+
+-- The labels finished so far, then the split of the rest from the label being read.
+abbrev pub dns-split_labels {𝓁} : dns-split_labels-given {𝓁, _}
+dns-split_labels = record {
+  loop-c = λ now. now.done ++ split_from now.cur now.c-iterator ≡ labels now.b.now;
+}
+
+abbrev pub dns-lowered {𝓁} : dns-lowered-given {𝓁, _}
+dns-lowered = record {
+  loop-c = λ now. now.out ++ lowered now.c-iterator ≡ lowered now.b.now;
 }

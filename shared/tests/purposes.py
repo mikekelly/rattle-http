@@ -1,0 +1,33 @@
+"""Every signing and verification wrapper, through the driver: for each purpose, a signature
+by its wrapper verifies, the same signature with its first byte changed does not, and a
+signature for one purpose does not verify for another. Each call appends one entry.
+
+    python3 -I tests/purposes.py [bazel-bin/cli/demo]
+"""
+
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import driver  # noqa: E402
+from driver import require  # noqa: E402
+
+# Jws, CsrSelf, TlsServerCv, CertIssue by the root and by the intermediate (each: valid, then
+# changed), then the Jws signature as a CsrSelf one; four KeyGen, five Sign and eleven Verify
+# entries.
+EXPECTED = " ".join(["valid invalid"] * 5 + ["invalid", "20"])
+
+
+def main():
+    binary = sys.argv[1] if len(sys.argv) > 1 else driver.DEFAULT_BINARY
+    names = [b"purposes-1", b"purposes-2", b""]
+    messages = [b"", b"m", bytes(range(256)) * 5]
+    lines = [f"purposes {driver.field(n)} {driver.field(m)}" for n in names for m in messages]
+    out = driver.answers(binary, lines)
+    for line, answer in zip(lines, out):
+        require(answer == EXPECTED, f"{line[:40]}: answered {answer!r}, expected {EXPECTED!r}")
+    print(f"PASS: {len(lines)} runs of all five purposes ({11 * len(lines)} verifications)")
+
+
+if __name__ == "__main__":
+    main()

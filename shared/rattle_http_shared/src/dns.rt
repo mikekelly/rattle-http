@@ -1,0 +1,218 @@
+//! DNS names (INTERFACES.md §0): a `DnsName` holds only bytes that are `specs.dns.Canonical`,
+//! which its invariant states, and `dns_name` makes one exactly when the bytes are.
+
+use core::marker::Model;
+use crate::sig::copy;
+
+/// A canonical DNS name: lower-case LDH labels, at least two, the last not all digits, at most
+/// 253 octets (`specs.dns.Canonical`).
+#[derive(Drop)]
+pub struct DnsName {
+    bytes: Vec<u8>,
+    ghost ok: { specs.dns.Canonical bytes },
+}
+
+impl Model for DnsName {
+    ghost Value = { List ℕ };
+    ghost DnsName = { λ bytes. bytes };
+}
+
+impl DnsName {
+    /// A copy of its bytes.
+    pub fn to_vec(&self) -> Vec<u8>
+        ensures { result ≡ self.now }
+    {
+        copy(self.bytes.as_slice())
+    }
+}
+
+/// The names of a certificate or an order. Phase 1 has exactly one.
+#[derive(Drop)]
+pub struct DnsNameSet {
+    names: Vec<DnsName>,
+    ghost one: { length names ≡ 1 },
+}
+
+impl Model for DnsNameSet {
+    ghost Value = { List (List ℕ) };
+    ghost DnsNameSet = { λ names. names };
+}
+
+impl DnsNameSet {
+    /// The set of one name.
+    pub fn one(name: DnsName) -> DnsNameSet
+        ensures { result ≡ [ name ] }
+    {
+        let mut names = Vec::new();
+        names.push(name);
+        DnsNameSet { names }
+    }
+
+    #[total]
+    pub fn len(&self) -> usize
+        ensures { result ≡ length self.now }
+    {
+        self.names.len()
+    }
+}
+
+#[total]
+fn is_digit(c: u8) -> bool
+    ensures { result ≡ specs.dns.is_digit c }
+{
+    c >= b'0' && c <= b'9'
+}
+
+#[total]
+fn is_ldh(c: u8) -> bool
+    ensures { result ≡ specs.dns.is_ldh c }
+{
+    (c >= b'a' && c <= b'z') || (is_digit(c) || c == b'-')
+}
+
+#[total]
+fn all_ldh(l: &[u8]) -> bool
+    ensures { result ≡ specs.dns.all specs.dns.is_ldh l.now }
+{
+    for &c in l {
+        if !is_ldh(c) {
+            return false;
+        }
+    }
+    true
+}
+
+#[total]
+fn all_digits(l: &[u8]) -> bool
+    ensures { result ≡ specs.dns.all specs.dns.is_digit l.now }
+{
+    for &c in l {
+        if !is_digit(c) {
+            return false;
+        }
+    }
+    true
+}
+
+#[total]
+fn is_at(l: &[u8], i: usize, c: u8) -> bool
+    ensures { result ≡ specs.dns.is_at l.now i c }
+{
+    if i < l.len() {
+        l[i] == c
+    } else {
+        false
+    }
+}
+
+#[total]
+fn label_ok(l: &[u8]) -> bool
+    ensures { result ≡ specs.dns.label_ok l.now }
+{
+    let n = l.len();
+    if n < 1 || n > 63 {
+        return false;
+    }
+    if !all_ldh(l) {
+        return false;
+    }
+    if is_at(l, 0, b'-') || is_at(l, n - 1, b'-') {
+        return false;
+    }
+    !(is_at(l, 0, b'x') && (is_at(l, 1, b'n') && (is_at(l, 2, b'-') && is_at(l, 3, b'-'))))
+}
+
+#[total]
+fn labels_ok(ls: &[Vec<u8>]) -> bool
+    ensures { result ≡ specs.dns.labels_ok ls.now }
+{
+    for l in ls {
+        if !label_ok(l.as_slice()) {
+            return false;
+        }
+    }
+    true
+}
+
+/// The labels: `b` split at each `.`.
+#[total]
+fn split_labels(b: &[u8]) -> Vec<Vec<u8>>
+    ensures { result ≡ specs.dns.labels b.now }
+{
+    let mut done: Vec<Vec<u8>> = Vec::new();
+    let mut cur: Vec<u8> = Vec::new();
+    for &c in b {
+        if c == b'.' {
+            done.push(cur);
+            cur = Vec::new();
+        } else {
+            cur.push(c);
+        }
+    }
+    done.push(cur);
+    done
+}
+
+/// Whether `b` is a canonical DNS name.
+#[total]
+pub fn is_canonical(b: &[u8]) -> bool
+    ensures { result ≡ specs.dns.canonical b.now }
+{
+    if b.len() > 253 {
+        return false;
+    }
+    let ls = split_labels(b);
+    if !labels_ok(ls.as_slice()) {
+        return false;
+    }
+    if ls.len() < 2 {
+        return false;
+    }
+    !all_digits(ls[ls.len() - 1].as_slice())
+}
+
+/// The name, exactly when `b` is canonical.
+#[total]
+pub fn dns_name(b: &[u8]) -> Option<DnsName>
+    ensures some { (n : List ℕ) → result ≡ Some n → (n ≡ b.now) × specs.dns.Canonical b.now }
+    ensures none { result ≡ None → specs.dns.Canonical b.now → ⊥ }
+{
+    if is_canonical(b) {
+        Some(DnsName { bytes: copy(b) })
+    } else {
+        None
+    }
+}
+
+#[total]
+fn lower(c: u8) -> u8
+    ensures { result ≡ specs.dns.lower c }
+{
+    if c >= b'A' && c <= b'Z' {
+        c + 32
+    } else {
+        c
+    }
+}
+
+#[total]
+fn lowered(b: &[u8]) -> Vec<u8>
+    ensures { result ≡ specs.dns.lowered b.now }
+{
+    let mut out = Vec::new();
+    for &c in b {
+        out.push(lower(c));
+    }
+    out
+}
+
+/// A name as received, compared case-insensitively (RFC 9525 §6): A–Z are lowered, then the
+/// result must be canonical.
+#[total]
+pub fn dns_name_from_wire(b: &[u8]) -> Option<DnsName>
+    ensures some { (n : List ℕ) → result ≡ Some n → (n ≡ specs.dns.lowered b.now) × specs.dns.Canonical (specs.dns.lowered b.now) }
+    ensures none { result ≡ None → specs.dns.Canonical (specs.dns.lowered b.now) → ⊥ }
+{
+    let name = lowered(b);
+    dns_name(name.as_slice())
+}

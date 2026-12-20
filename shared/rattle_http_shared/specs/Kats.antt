@@ -1,0 +1,113 @@
+-- Known answers of the specifications, as theorems that the kernel proves by evaluation: DNS
+-- names accepted and refused (INTERFACES.md §0), and the signed messages' layout (I1).
+
+from Prim.Native.Nat use ℕ
+from RattleGenerated.Prelude use Bool, List, [], false, length, true, ◌++◌, ◌∷◌, ◌≡◌
+from native.List use replicate, take
+from std.Path use refl
+from Rattle.rattle_http_shared.specs.Dns use canonical, lowered
+from Rattle.rattle_http_shared.specs.Msg use jws, tls_cv, tls_cv_label
+
+-- cat.test
+pub cat_test : canonical [ 99, 97, 116, 46, 116, 101, 115, 116 ] ≡ true
+cat_test = refl
+
+-- example.test
+pub example_test : canonical [ 101, 120, 97, 109, 112, 108, 101, 46, 116, 101, 115, 116 ] ≡ true
+example_test = refl
+
+-- Cat.test
+pub refuses_upper : canonical [ 67, 97, 116, 46, 116, 101, 115, 116 ] ≡ false
+refuses_upper = refl
+
+-- -cat.test
+pub refuses_hyphen_start : canonical [ 45, 99, 97, 116, 46, 116, 101, 115, 116 ] ≡ false
+refuses_hyphen_start = refl
+
+-- cat-.test
+pub refuses_hyphen_end : canonical [ 99, 97, 116, 45, 46, 116, 101, 115, 116 ] ≡ false
+refuses_hyphen_end = refl
+
+-- xn--cat.test
+pub refuses_a_label : canonical [ 120, 110, 45, 45, 99, 97, 116, 46, 116, 101, 115, 116 ] ≡ false
+refuses_a_label = refl
+
+-- test
+pub refuses_one_label : canonical [ 116, 101, 115, 116 ] ≡ false
+refuses_one_label = refl
+
+-- cat.123
+pub refuses_digits_last : canonical [ 99, 97, 116, 46, 49, 50, 51 ] ≡ false
+refuses_digits_last = refl
+
+-- 127.0.0.1
+pub refuses_ipv4 : canonical [ 49, 50, 55, 46, 48, 46, 48, 46, 49 ] ≡ false
+refuses_ipv4 = refl
+
+-- cat..test
+pub refuses_empty_label : canonical [ 99, 97, 116, 46, 46, 116, 101, 115, 116 ] ≡ false
+refuses_empty_label = refl
+
+-- 
+pub refuses_empty : canonical [] ≡ false
+refuses_empty = refl
+
+-- cat.test.
+pub refuses_trailing_dot : canonical [ 99, 97, 116, 46, 116, 101, 115, 116, 46 ] ≡ false
+refuses_trailing_dot = refl
+
+-- *.cat.test
+pub refuses_star : canonical [ 42, 46, 99, 97, 116, 46, 116, 101, 115, 116 ] ≡ false
+refuses_star = refl
+
+-- 69 octets: aaaaaaaaaaaa…
+pub refuses_64_octet_label : canonical [ 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 46, 116, 101, 115, 116 ] ≡ false
+refuses_64_octet_label = refl
+
+-- 68 octets: aaaaaaaaaaaa…
+pub accepts_63_octet_label : canonical [ 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 46, 116, 101, 115, 116 ] ≡ true
+accepts_63_octet_label = refl
+
+-- 254 octets: aaaaaaaaaaaa…
+pub refuses_254_octets : canonical [ 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 46, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 46, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 46, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97 ] ≡ false
+refuses_254_octets = refl
+
+-- 253 octets: aaaaaaaaaaaa…
+pub accepts_253_octets : canonical [ 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 46, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 46, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 46, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97 ] ≡ true
+accepts_253_octets = refl
+
+-- a-b.c-d
+pub accepts_inner_hyphen : canonical [ 97, 45, 98, 46, 99, 45, 100 ] ≡ true
+accepts_inner_hyphen = refl
+
+-- 1.test
+pub accepts_digits_not_last : canonical [ 49, 46, 116, 101, 115, 116 ] ≡ true
+accepts_digits_not_last = refl
+
+-- cat.t1
+pub accepts_mixed_last : canonical [ 99, 97, 116, 46, 116, 49 ] ≡ true
+accepts_mixed_last = refl
+
+-- _acme.test
+pub refuses_underscore : canonical [ 95, 97, 99, 109, 101, 46, 116, 101, 115, 116 ] ≡ false
+refuses_underscore = refl
+
+-- From the wire: upper case is lowered before the check.
+pub lowers_upper : lowered [ 67, 97, 116, 46, 84, 69, 83, 84 ] ≡ [ 99, 97, 116, 46, 116, 101, 115, 116 ]
+lowers_upper = refl
+
+-- Jws: protected ‖ '.' ‖ payload.
+pub jws_layout : jws [ 101, 121, 74, 104 ] [ 101, 51, 48 ] ≡ [ 101, 121, 74, 104, 46, 101, 51, 48 ]
+jws_layout = refl
+
+-- TlsServerCv: 64 spaces, the label, a zero octet and TH: 146 octets for a 48-octet TH.
+pub tls_cv_label_text : tls_cv_label ≡ [ 84, 76, 83, 32, 49, 46, 51, 44, 32, 115, 101, 114, 118, 101, 114, 32, 67, 101, 114, 116, 105, 102, 105, 99, 97, 116, 101, 86, 101, 114, 105, 102, 121 ]
+tls_cv_label_text = refl
+
+pub tls_cv_length : length (tls_cv (replicate 48 7)) ≡ 146
+unfolding replicate
+tls_cv_length = refl
+
+pub tls_cv_prefix : take 98 (tls_cv (replicate 48 7)) ≡ replicate 64 32 ++ ([ 84, 76, 83, 32, 49, 46, 51, 44, 32, 115, 101, 114, 118, 101, 114, 32, 67, 101, 114, 116, 105, 102, 105, 99, 97, 116, 101, 86, 101, 114, 105, 102, 121 ] ++ [ 0 ])
+unfolding replicate
+tls_cv_prefix = refl

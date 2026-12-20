@@ -3,6 +3,9 @@
 
 pub mod Sig
 pub mod Msg
+pub mod Dns
+pub mod Kats
 
 pub use Rattle.rattle_http_shared.specs.Sig as sig
 pub use Rattle.rattle_http_shared.specs.Msg as msg
+pub use Rattle.rattle_http_shared.specs.Dns as dns

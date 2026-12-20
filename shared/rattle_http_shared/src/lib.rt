@@ -1,5 +1,6 @@
 //! The shared types of the rattle-http programme (INTERFACES.md §0 and I1).
 //!
+//! - `dns`: canonical DNS names (`DnsName`, `dns_name`, `dns_name_from_wire`, `DnsNameSet`).
 //! - `keys`: ML-DSA public keys and signatures of exact lengths, the four role keys, whose seeds
 //!   never leave this crate, and the entropy that makes them (`Rnd32`, `Entropy`,
 //!   `FixtureEntropy`).
@@ -13,6 +14,7 @@
 #![targets("x86_64-linux")]
 #![never_panics]
 
+pub mod dns;
 pub mod keys;
 pub mod sig;
 

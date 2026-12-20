@@ -3,7 +3,9 @@ mod proofs ⦃this_target : ThisTarget⦄ where
 
 from Rattle.core.specs.Lemmas.Auto use auto
 from std.List use append-nil, append_assoc
-from Rattle.rattle_http_shared.crate.needs use sig-tls_cv_message-loop-b-init-goal
+from Rattle.rattle_http_shared.crate.needs use dns-is_at-returns-goal, sig-tls_cv_message-loop-b-init-goal
+from native.List use get_elem?-eq-none
+from std.Logic use inl, inr
 from native.List use replicate
 from RattleGenerated.Prelude use List, [], ℕ, ◌++◌, ◌∷◌, ◌≡◌
 from std.Path use refl
@@ -17,3 +19,12 @@ pub ruleset default_tactic = (auto, append-nil, append_assoc)
 
 pub sig-tls_cv_message-loop-b-init {𝓁} : sig-tls_cv_message-loop-b-init-goal {𝓁}
 sig-tls_cv_message-loop-b-init known = grind (sixty_four_spaces)
+
+-- In bounds, the octet read is the one at i; out of bounds, there is none.
+pub dns-is_at-returns {𝓁} : dns-is_at-returns-goal {𝓁}
+dns-is_at-returns known =
+  elim known.if-i-len.branch [
+    inl way ↦ rw (way.value-is, way.element-l.is) refl
+  | inr way ↦
+      rw (way.value-is, get_elem?-eq-none known.args.l.now (omega (known.len.ensures.value, way.if-i-len.is))) refl
+  ]
