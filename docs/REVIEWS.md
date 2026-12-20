@@ -219,3 +219,10 @@ denial-generated signing effect was found. Disposition: rattle-cat `docs/PLAN.md
 changes": the wrappers are sound against I1 and H-WRAP-* hold as written; unconditional sign-off on
 F-I1-GATE withheld for three evidence gaps (B1–B3). **Disposition:** all findings fixed at
 `fbe939b`, rebuilt and retested by the A/F lead (WORKSTREAMS.md F-I1-GATE); S5 filed as F-CR5.
+
+**A-R4 (18:09–18:15 UTC, `/home/ubuntu/code/rattle/logs/astra-cat-plan-r4/`), on `rattle-cat@a84091f`:
+"A0 not released"**, on one material condition: the injection matrix requires nonce invalidation
+for `before_authenticate`, where the frozen behaviour leaves the nonce usable. Astra would release
+A0 after a short corrective revision of three items (authentication columns and delivery-loss
+witnesses; §R/vocabulary synchronization including a problem+json 415; current claims and approval
+records). Recorded in rattle-cat `docs/REVIEWS.md` "A-R4"; no further round was started this session.
