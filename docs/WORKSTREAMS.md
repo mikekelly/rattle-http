@@ -10,6 +10,14 @@ CONVENTIONS.
 
 Newest first. Each entry names the document, the section, and the workstreams that must act.
 
+**CR-3 (20 Dec, about 18:10 UTC).** F-CR5 approved: THEOREM.md's H-WRAP-SIGN now has F-CR5's
+wording, and H-WRAP-KEYGEN names `generate_*_from`. **Shared-crate protocol from now on:**
+B, C, D2 and F consume `rattle-http/shared` through a `local_path_override` to the live tree, so
+a change there is an edit under their builds. Any further change to `shared/` is first announced
+here and to the orchestrator, lands between builds, and is never only a docs change in disguise.
+The F-R1 fixes (`e8a359b..fbe939b`) are additive: the new `generate_*_from` functions, tests,
+plants and documents; no existing contract changed. Consumers rebuild against `fbe939b`.
+
 **CR-2 (20 Dec, about 18:00 UTC): A-CR2 and A-CR3 approved as built.** Applied in ACME.md,
 INTERFACES.md I4 "Expiry" and PROFILE.md revision 5.
 
@@ -179,7 +187,7 @@ revision 2, §13). None blocks a running workstream.
   `generate_*_from` and `consumer::accept_next` are new; no existing contract changed. S5 is
   filed as F-CR5 below.
 
-**Proposed change from F (A/F lead), awaiting the orchestrator.**
+**Proposed change from F (A/F lead); approved in CR-3.**
 
 - **F-CR5 (THEOREM.md assumption ledger, H-WRAP-SIGN; after Astra F-R1 S5; affects B, C, D2, F).**
   The primitive clears its fixed-size output buffer before signing, so on an error the recorded

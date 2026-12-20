@@ -189,8 +189,8 @@ the commit, the download, the origin configuration, and the health client's vali
 | Name | Statement |
 |---|---|
 | H-WRAP-VERIFY | In each `verify_*` wrapper of `rattle_http_shared`, the recorded `ok` is `is_ok()` of the one call `rattle_mldsa::ml_dsa_{65,87}::verify(entry.public, entry.message, [], entry.signature)` |
-| H-WRAP-SIGN | In each `sign_*` wrapper, the recorded signature is the bytes written by the one call `sign_from_seed(seed, entry.message, [], rnd)`, with the key's own seed, and `ok` is that call's `is_ok()` |
-| H-WRAP-KEYGEN | Each role key's `public` is what `generate_key_pair(seed)` wrote for that key's own seed |
+| H-WRAP-SIGN | Below capacity, each `sign_*` wrapper of `rattle_http_shared` makes exactly one call `sign_from_seed(seed, entry.message, [], rnd, out)`, with the key's own seed. On every return of that call the recorded `ok` is its `is_ok()`. If it returned `Ok`, the recorded signature and the returned `Sig65`/`Sig87` are exactly the bytes it wrote to `out`. If it returned an error, the entry records the signature `[]` and `ok = false`, and the wrapper returns that error mapped to `SignError`, never `LogFull`. (CR-3, F-CR5; at capacity the wrapper makes no call and returns `LogFull`, which is proved.) |
+| H-WRAP-KEYGEN | Each role key's `public` is what `generate_key_pair(seed)` wrote for that key's own seed (the one call sits in `generate_*_from`) |
 | H-TAKEONCE | `LogIds::take` and `IssuerIds::take` each succeed at most once per process (a run-time `TakeOnce` guard), so log ids and issuer ids never repeat within a process (CR-1, F-CR1) |
 
 **Functional hypotheses.** Each says that an implementation equals its standard, for calls that
