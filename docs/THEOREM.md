@@ -1,11 +1,13 @@
 # The stage-5 composition theorem
 
-**Frozen by Wave 0, 20 December 2026, revision 3; change rulings CR-1, CR-3 and CR-9 applied.**
-CR-9 (WORKSTREAMS.md) followed Astra's final reviews (REVIEWS.md, `astra-final-2026-12-20`).
-It gives each implication a status at the final pins, with I-5 and I-6 tested only. It names
-the open implementation refinements R-TLS-HIST and R-APP, on which I-8, I-D, I-L, T5, T5-deny
-and T5-lost are conditional (I-9 on R-TLS-HIST). It states T5-lost's prefix safety, names both of P's uses of `K`
-in I-9, adds H-TAKEONCE to T5's assumptions and corrects H-WRAP-SIGN's capacity clause.
+**Frozen by Wave 0, 20 December 2026, revision 3; change rulings CR-1, CR-3, CR-9 and CR-10
+applied.** CR-9 (WORKSTREAMS.md) followed Astra's final reviews (REVIEWS.md,
+`astra-final-2026-12-20`). It gives each implication a status at the final pins, with I-5 and
+I-6 tested only. It names the open implementation refinements R-TLS-HIST and R-APP, on which
+I-8, I-D, I-L, T5, T5-deny and T5-lost are conditional (I-9 on R-TLS-HIST). It states T5-lost's
+prefix safety, names both of P's uses of `K` in I-9, adds H-TAKEONCE to T5's assumptions and
+corrects H-WRAP-SIGN's capacity clause. CR-10 followed the re-review: it adds R-POLICY, on which
+I-D and T5-deny are also conditional, and updates I-L and R-TLS-HIST to the revised code.
 Revision 3 followed Astra's re-review (W0-R2). It pins the bootstrap leaf for CA connections,
 reserves `cat.test`, separates `Downloaded`, `Installed` and `Recovered`, and corrects the
 premises of the denial theorem and of progress. Revision 2 followed Astra's Wave 0 review
@@ -83,7 +85,9 @@ fresh entropy. Then, if P's health client reports `Accepted(b)`, all of the foll
 4. **Possession.** Under H-MLDSA-VERIFY, EUF-CMA for ML-DSA-65 and A-KEY, the origin's
    CertificateVerify was produced by P, which holds `K`'s seed.
 
-**T5-deny (safety).** Assume the same, and a run whose C is configured with `DenyAll`. Then:
+**T5-deny (safety).** Assume the same, and a run whose C is configured with `DenyAll`. Assume
+also R-POLICY: the launch-selected policy is preserved across the run (assumption ledger,
+CR-10). Then:
 
 - **Counters.** For **every** order, C's five counters are 0, by H8 as a history invariant with no premise.
 - **Certificates.** C never sends a 200 from any ACME certificate resource.
@@ -128,17 +132,17 @@ after commit (`response_delivery`). Then:
 Then the success run reaches `Accepted`, and the lost-reply run reaches `Recovered`. This is
 **tested** on every acceptance run (⇒t). It is not proved.
 
-**Status at the final pins (CR-9).** T5, T5-deny and T5-lost are **reviewed, conditional on
-R-TLS-HIST and R-APP**. Two things are kept apart.
+**Status at the final pins (CR-9, CR-10).** T5, T5-deny and T5-lost are **reviewed, conditional
+on R-TLS-HIST and R-APP**, and T5-deny also on R-POLICY. Two things are kept apart.
 
 - **The reviewed argument.** Given the implications as stated below, the conclusions follow by
   the paper steps I-R, I-8, I-9, I-D and I-L. Astra reviewed that argument in W0-R1 and W0-R2,
   and re-checked it at the final pins (`astra-final-2026-12-20`, composition findings 2, 9 and
   10). CR-9 makes the corrections asked for. The corrected text has not been re-reviewed.
 - **Its implementation premises.** I-1, I-2, I-4, I-5, I-6 and I-7 are **tested only** at the
-  final pins, and R-TLS-HIST and R-APP are open. The conclusions hold of the built programme
-  only as far as those premises do. Published TLS 1.3 security analyses are cited for the
-  protocol, not for this implementation.
+  final pins, and R-TLS-HIST, R-APP and R-POLICY are open. The conclusions hold of the built
+  programme only as far as those premises do. Published TLS 1.3 security analyses are cited for
+  the protocol, not for this implementation.
 
 ## Boundaries and scenario coverage
 
@@ -193,8 +197,8 @@ lists the hypotheses it inherits, or the implication they come from.
 | I-R | **Root signing.** C's `RootKey` signs exactly two TBSs: the root's self-certificate and the intermediate (⇒m: the signer confines `RootKey`; the root serial domain). Under EUF-CMA, any TBS that verifies under `root_R`'s key is one of those two **messages**. pathLen 1 against 0, and `specs.path.Valid`, exclude the self-certificate's TBS. So a validated intermediate's **TBS, and with it its public key**, is C's intermediate's. The conclusion is about the TBS and key, not the certificate's exact DER. | ⇒m in C (confinement), ⇒p (the rest) | **Reviewed** (the paper step; the confinement is by encapsulation, reviewed) | F, B | H-WRAP-SIGN (the root's two signing calls), I-3 (H-WRAP-VERIFY), H-MLDSA-VERIFY, EUF-CMA of ML-DSA-87, A-KEY |
 | I-8 | **Authentic download.** κ′'s CertificateVerify verified under the **pinned** bootstrap leaf key (I-4). Only C holds that key's seed (A-KEY), and H12 means no other `cat.test` credential is ever issued. Under EUF-CMA, the CertificateVerify input, which binds κ′'s transcript, was signed by C. TLS 1.3 under this profile then protects κ′'s application data. So the bytes P received on κ′ are bytes that C sent on that connection. With I-4 and I-5, `D_P` is C's committed DER for `O_P`. That κ′'s held transcript and application keys are the connection's own is R-TLS-HIST. That the bytes P's HTTP client parsed are κ′'s authenticated application data is R-APP. | ⇒p | **Reviewed, conditional on R-TLS-HIST and R-APP** | programme (final review) | I-4 (A-BOOT) and I-1 for κ′ (H-WRAP-VERIFY: the `ok` TlsServerCv entry), I-5; H-MLDSA-VERIFY, EUF-CMA of ML-DSA-65, the published TLS 1.3 handshake analyses (for the protocol only), AEAD security, A-KEY, H12 (A); R-TLS-HIST, R-APP |
 | I-9 | **Possession.** P signs two kinds of message with `K`, each through I1 under its own purpose: its CSR's CertificationRequestInfo (`CsrSelf`, in `build_csr`) and the server CertificateVerify inputs of its own origin connections (`TlsServerCv`, `sign_tls_cv`). The formats are distinguishable: a CertificationRequestInfo is DER and begins with the SEQUENCE tag 0x30, and a CertificateVerify input begins with 64 octets 0x20 (`specs.msg`). An `ok` `TlsServerCv` entry under `K` on κ (I-1) means that its signature verifies under `K` for **the CertificateVerify input**, which binds κ's transcript. Under EUF-CMA, a holder of `K`'s seed signed that input. Only P holds it, and the input is not a CertificationRequestInfo, so P signed it as the CertificateVerify input of one of its origin connections. | ⇒p | **Reviewed, conditional on R-TLS-HIST.** Which connection's transcript the input binds is R-TLS-HIST (through I-1). | programme | I-1 (H-WRAP-VERIFY), H-WRAP-SIGN (P's signing calls sign exactly the logged messages), H-MLDSA-VERIFY, EUF-CMA of ML-DSA-65, A-KEY; key typing (a `TlsLeafKey` reaches only `sign_csr` and `sign_tls_cv`) |
-| I-D | **Deny.** Under `DenyAll`, H8 gives 0 for every order, so no committed ACME DER exists. Through I-5, no 200 comes from any certificate resource. P reaches `Installed` only through `Downloaded` (⇒m in P), and with I-8 it cannot obtain a download. A `PolicyResult` is accepted only as the configured policy's output on the stored `PolicyRequest` (⇒m in C, F). | ⇒m in C and in P, ⇒p via I-8 | **Reviewed, conditional on R-TLS-HIST and R-APP** (through I-8). Its I-5 step is tested only. | A, F | H8 (A); the dispatcher's configured-policy clause and H8 (F); I-5; P's `Installed` guard (F); I-8 and its premises |
-| I-L | **Lost reply.** C (H5, H6): the order stays `valid` with the same DER. P: after the loss, a prefix of the recovery sequence and never a finalize; exactly the recovery sequence if it reaches `Recovered(D)`. `Recovered(D)` requires `Downloaded`. With I-8, D is the committed DER. | ⇒m in C and in P, ⇒p via I-8 | **Reviewed, conditional on R-TLS-HIST and R-APP** (through I-8). P's side is the client's proved trace theorem (`t5-lost`, a prefix; `fin-once`). The trace theorem constrains the last request's kind and empty payload only; its URL comes from the client's separate `certificate` clause (composition finding 9). | A, F | H5, H6 (A); the client's `t5-lost`, `fin-once` and `certificate` clauses (F); I-4, I-5; I-8 and its premises |
+| I-D | **Deny.** Under `DenyAll`, H8 gives 0 for every order, so no committed ACME DER exists. Through I-5, no 200 comes from any certificate resource. P reaches `Installed` only through `Downloaded` (⇒m in P), and with I-8 it cannot obtain a download. A `PolicyResult` is accepted only as the configured policy's output on the stored `PolicyRequest` (⇒m in C, F). | ⇒m in C and in P, ⇒p via I-8 | **Reviewed, conditional on R-TLS-HIST, R-APP** (through I-8) **and R-POLICY** (CR-10). The dispatcher proves that each stepped decision is `decide cfg.policy` of its `Pair`'s own configuration; that this configuration is the one launched is R-POLICY. Its I-5 step is tested only. | A, F | H8 (A); the dispatcher's configured-policy clause and H8 (F); R-POLICY; I-5; P's `Installed` guard (F); I-8 and its premises |
+| I-L | **Lost reply.** C (H5, H6): the order stays `valid` with the same DER. P: after the loss, a prefix of the recovery sequence and never a finalize; exactly the recovery sequence if it reaches `Recovered(D)`. `Recovered(D)` requires `Downloaded`. With I-8, D is the committed DER. | ⇒m in C and in P, ⇒p via I-8 | **Reviewed, conditional on R-TLS-HIST and R-APP** (through I-8). P's side is the client's proved trace theorems (CR-10): `t5-lost` gives prefix safety, and `t5-recovered` gives, once P reaches `Recovered`, exactly the recovery sequence, with the final certificate URL bound to a `valid`-order reply in the trace that the client acted on (rattle-cat `app/client/specs/Trace.antt`); `fin-once` excludes a second finalize. | A, F | H5, H6 (A); the client's `t5-lost`, `t5-recovered` and `fin-once` (F); I-4, I-5; I-8 and its premises |
 
 **How the implications give each conclusion of T5.**
 
@@ -218,7 +222,8 @@ the commit, the download, the origin configuration, and the health client's vali
   the hypotheses it inherits, or the implication they come from.
 - **The open implementation refinements.** R-TLS-HIST and R-APP (the ledger) connect the
   concrete connections to the premises of I-1, I-2, I-4 and I-8. Until they are proved, every
-  conclusion through those implications is conditional on them (CR-9).
+  conclusion through those implications is conditional on them (CR-9). R-POLICY connects the
+  launched policy to the dispatcher's, for I-D and T5-deny (CR-10).
 - **Outside every verdict.** Transport delivery and process launch are outside every verdict.
 
 ## Assumption ledger
@@ -252,18 +257,20 @@ return. They are tested only, per the published READMEs.
 | H-AESGCM, H-HKDF | AES-256-GCM and the HKDF-SHA-384 schedule | D1's targets are proved. Each is tested until its claims table says otherwise. |
 | (none) | SHA-384, HMAC-SHA-384, X25519 and SHA-3 | Proved in their repositories |
 
-**Open implementation refinements (CR-9).** These are not hypotheses about the world. Each is a
+**Open implementation refinements (CR-9, CR-10).** These are not hypotheses about the world. Each is a
 theorem about this implementation that is not yet proved, and each conclusion that needs one
 says so. The behaviour they describe is tested on every acceptance run (⇒t).
 
 | Name | What must be proved | What exists at the final pins | Owner |
 |---|---|---|---|
-| R-TLS-HIST | **The concrete TLS connection's history.** For each client connection that the adapter runs from `Client::new` (κ and κ′): one transcript decomposition, ClientHello through client Finished, shared by `ValOk`, `CertEnd`, `CvOk` and `DoneOk`; the application keys as those of that transcript through the server Finished (I3 (4)); a named validation time, the `now` of the step that validated, in place of an existential one; and the link from the wire input that the engine consumed to its state and transcript. | D2's state invariants, and `client-history`, `client-at-most-once` and `client-no-early-appdata` over abstract runs whose step relation is `Client::step`'s contract. `ValOk`, `CertEnd` and `DoneOk` use independent decompositions, and the validation time is existential (rattle-tls `tls/engine/specs/Lib.antt`; its README, "Still open for the client history"). F's `ClientTls` fold does not yet keep the client role, configuration and log identity at its public boundary (composition finding 8). These are D's open items under CR-6. | D, with F for the fold |
+| R-TLS-HIST | **The concrete TLS connection's history.** For each client connection that the adapter runs from `Client::new` (κ and κ′): one transcript decomposition, ClientHello through client Finished, shared by `ValOk`, `CertEnd`, `CvOk` and `DoneOk`; the application keys as those of that transcript through the server Finished (I3 (4)); a named validation time, the `now` of the step that validated, in place of an existential one; and the link from the wire input that the engine consumed to its state and transcript. | D2's state invariants, and `client-history`, `client-at-most-once` and `client-no-early-appdata` over abstract runs whose step relation is `Client::step`'s contract. `ValOk`, `CertEnd` and `DoneOk` use independent decompositions, and the validation time is existential (rattle-tls `tls/engine/specs/Lib.antt`; its README, "Still open for the client history"). F's `ClientTls` fold now keeps the client role, configuration and log identity (`ClientOwner`, and `CCfgIs` carried by `extends`; rattle-cat `app/https/src/lib.rt`, CR-10). The accepted-send equation is still missing: D2 exports none (F-CR9). The rest are D's open items under CR-6. | D, with F for the fold |
+| R-POLICY | **Preservation of the launch-selected policy across the run (CR-10).** The policy that `ca` selected at launch (`DenyAll` for `deny`) is the configuration's policy at every step: `bootstrap`, `step_plain`, `resolve` and `dispatch` preserve it. | The dispatcher proves that each stepped `PolicyResult` decision equals `decide cfg.policy` of the `Pair`'s own configuration, and H8 at the dispatcher under it (rattle-cat `app/dispatch`). It does not prove that this configuration is the one launched: that is part of the dispatcher run invariant, Open (re-review, blocker 2). | F |
 | R-APP | **The association of authenticated application bytes with HTTP on that connection.** The bytes E's engine received are exactly the connection's admitted `AppData` plaintexts, in order; the bytes TLS accepted to send are exactly E's output; and the request and its response are that connection's. | E's partition and response-association theorems and F's `feed` and send relations are proved. F's connection ordering (`conn.rs`) and the drivers' request–response association are tested only. D2's admitted-`AppData` and accepted-send accounting is Open (F-CR9). | F, with D for the exports |
 
-- **Consequences.** I-1, I-2 and I-4 stay **tested only** until both are proved. I-8, I-D, I-L,
-  T5, T5-deny and T5-lost are **reviewed, conditional on R-TLS-HIST and R-APP**. I-9 is
-  **reviewed, conditional on R-TLS-HIST**.
+- **Consequences.** I-1, I-2 and I-4 stay **tested only** until R-TLS-HIST and R-APP are
+  proved. I-8, I-D, I-L, T5, T5-deny and T5-lost are **reviewed, conditional on R-TLS-HIST and
+  R-APP**, and I-D and T5-deny also on **R-POLICY** (CR-10). I-9 is **reviewed, conditional on
+  R-TLS-HIST**.
 - **The dispatcher (F).** Two more refinements are open. (a) For I-5: a postcondition
   connecting a successful certificate response to the authenticated owner, the requested
   certificate and the exact chain. (b) For I-6: a history refinement connecting the
@@ -319,8 +326,8 @@ except with negligible probability, over fresh randomness.
 - **Uniqueness across restarts.** It holds within one issuer lifetime only.
 - **Timing and secrets.** No constant time, and no erasure of secrets.
 - **Progress.** Progress is tested, not proved.
-- **The implementation refinements.** R-TLS-HIST and R-APP are open, and T5's conclusions are
-  conditional on them (CR-9).
+- **The implementation refinements.** R-TLS-HIST, R-APP and R-POLICY are open, and T5's
+  conclusions are conditional on them as stated (CR-9, CR-10).
 - **Revocation.** None.
 - **Conformance and interoperability.** No conformance to TLS, ACME, X.509 or HTTP beyond
   PROFILE.md's declared subset, and no interoperability beyond what the launcher's external
