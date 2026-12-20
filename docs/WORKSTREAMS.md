@@ -14,6 +14,24 @@ Newest first. Each entry names the document, the section, and the workstreams th
 status line is now "< 48": E keeps RFC 6585's standard reason phrase for 431 (44 bytes without
 CRLF). Editorial; the accepted limit (512) and every known answer are unchanged.
 
+**D-note 2 (20 Dec, about 19:30 UTC; D2 lead; for F, no frozen change).** After the D2
+conformance review (rattle-tls 57d9877, `docs/DESIGN-D2.md` decision 11), five I3 behaviours an
+adapter relies on:
+- **Consumption after the end.** `NetInput`'s `consumed` counts only the whole records the engine
+  processed, including the one that failed or closed the read side. After `Fail`, `Close` or
+  `AppEof`, later input gives `consumed = 0`, and the adapter drops the unconsumed suffix itself.
+- **Fresh log.** `new` requires an empty `CryptoLog`. A non-empty one queues no ClientHello, and
+  the first step emits `Fail(80)` then `Close`.
+- **Entropy and queue.** `ClientEntropy` is consumed by move; it is no longer `Clone` or `Copy`.
+  The pending-output queue is PROFILE's 49,920 bytes, so on an empty queue the largest accepted
+  `AppSend` is 49,808 bytes.
+- **SNI fact.** The server's `sni` fact is the canonical lower-case `dns_name_from_wire` name.
+- **Closing before completion.** If our `close_notify` is queued and the transport then reports
+  EOF, the `close_notify` still drains before `Close`. A client `AppClose` before any key sends a
+  plaintext `close_notify` after the ClientHello. The server refuses that with
+  `unexpected_message`, because its read epoch is already protected (PLAN-D2 §4.8), so the
+  in-order abandonment works only after the ServerHello.
+
 **D-note (20 Dec, about 18:30 UTC; D2 lead; for F, no change).** D2's I3 TLS spellings as built
 (rattle-tls `tls/engine/src/lib.rt`, `docs/DESIGN-D2.md`): `Client::new(cfg, log, e)` and
 `Server::new(cfg, log, e)` take `ClientConfig`/`ServerConfig` **by value** (a `TlsLeafKey` is not
