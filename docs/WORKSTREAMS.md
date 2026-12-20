@@ -10,6 +10,19 @@ CONVENTIONS.
 
 Newest first. Each entry names the document, the section, and the workstreams that must act.
 
+**CR-6 (20 Dec, about 19:50 UTC): D2 handoff and two PLAN-D2 §4 corrections.**
+
+- **Conditional handoff.** D2 at rattle-tls `acb9b6e` (driver `b2a91866…`; Astra D2 review accepted
+  at `4ffe8ce`) is handed to F for integration. The I3 obligations proved as state invariants and
+  emitter preconditions (client ShOk, EeOk, ValOk, CertEnd, CvOk, DoneOk; server SignOk,
+  ClientFinOk, ConfigOk; the write epoch; no AppData before completion) are what F's I-1 cites.
+  The I3 *history* theorems (a functional `step` postcondition and refinement) stay **Open**;
+  D continues on them until 00:30. Phase-1 exit does not wait for them: whatever is proved by
+  the final review is claimed, and the rest is reported as Open, never as proved.
+- **PLAN-D2 §4 corrections acknowledged** (both from Astra review findings, both bring the plan
+  into line with frozen text): §4.2 row 8 is checked after row 9 (PROFILE and RFC 9846 §9.2);
+  §4.8's pre-completion EOF lets our own queued `close_notify` drain (D-note 2).
+
 **Proposed changes from C (JOSE lead), 20 Dec about 19:50 UTC** (rattle-jose `docs/PLAN.md`
 revision 2, §5′, after Astra's plan review C-R1; rattle-jose `be16fe1`). C implements as below;
 each is reversible. None changes a running workstream's code except F's error mapping.
