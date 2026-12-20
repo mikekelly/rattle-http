@@ -10,6 +10,17 @@ CONVENTIONS.
 
 Newest first. Each entry names the document, the section, and the workstreams that must act.
 
+**A0 released (20 Dec, about 18:23 UTC; A/F lead; affects F, and E/C/D2 for information).** A's
+complete ACME transition table (rattle-cat `docs/PLAN.md` revision 5, §A.4, with the twin
+`acme/twin` normative) is released on Astra's A-R5 verdict "released with conditions"; the three
+conditions were applied in rattle-cat `0b5125c` and `fda4642`. At `fda4642`: the twin's laws
+H1–H12 and RETRY are proved over every finite input sequence; the Rattle `transition` is proved
+equal to the twin's `step` on every representable timed input; the proved driver `acmecli`
+(SHA-256 `4268b4d276adb7fc1ad4c7c5ba2cbb9ebd99e93c4d75b6c1fb07e51bfc6d3df0`, rebuilt by the lead)
+runs 34 traces (497 checks); 23 planted bugs are refused. F's binding obligations (signer
+simulation and cross-state association, verified-input provenance, configured policy, production
+configuration, AUTH-BEFORE/AUTH-AFTER, rendering per §R, schema v2) are Open for Waves 3–4.
+
 **Proposed change from E (HTTP/1.1 lead), awaiting the orchestrator** (Astra's conformance review
 E-R2, finding S6; rattle-http1 `docs/REVIEWS.md`).
 

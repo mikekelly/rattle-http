@@ -226,3 +226,9 @@ for `before_authenticate`, where the frozen behaviour leaves the nonce usable. A
 A0 after a short corrective revision of three items (authentication columns and delivery-loss
 witnesses; §R/vocabulary synchronization including a problem+json 415; current claims and approval
 records). Recorded in rattle-cat `docs/REVIEWS.md` "A-R4"; no further round was started this session.
+
+**A-R5 (18:19–18:21 UTC, `/home/ubuntu/code/rattle/logs/astra-cat-plan-r5/`), on `rattle-cat@00efd36`,
+scoped to A-R4's release conditions and the orphan-order fix: "A0 released with conditions".** The
+three focused conditions were applied in rattle-cat `0b5125c` (wording and residual claims) and
+`fda4642` (order policy agrees with finalize; orphan records carry no effects). **A0 released**
+(WORKSTREAMS.md). Recorded in rattle-cat `docs/REVIEWS.md` "A-R5".
