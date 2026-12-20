@@ -59,7 +59,7 @@ the claims, the evidence contract and departures from the frozen profile. Below,
    `RunId`; raw leaf preparation requires a name of at most 253 bytes. `issue_by_*`'s
    intended contract, as B lands it in CR-9: `Binding` exactly when the key or role does not
    match, log unchanged; `Signing(e)` only with a valid binding. **Built** at rattle-pki
-   `1b15d58` (branch `fix9`, landing on `main`); I2 now carries B's as-built text.
+   `1b15d58`, on rattle-pki `main` since `4f8c976`; I2 now carries B's as-built text.
 7. **INTERFACES.md I4, the signer (comp. 5).** The frozen rule stands: `Invoked` is recorded no
    later than the signing call. F changes its signer to comply in this round. The stand-in
    signer is test-only, and production `ca` must not link it.

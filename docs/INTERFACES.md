@@ -282,7 +282,7 @@ pub enum IssueRefusal { Binding, Signing(SignError) }
 ```
 
 **Preparation and issuer binding (CR-1, B-CR1, B-CR5, B-CR6; CR-9).** As built at rattle-pki
-`1b15d58` (branch `fix9`, landing on `main`). Each preparation refuses with the first check that
+`1b15d58`, on rattle-pki `main` since `4f8c976`. Each preparation refuses with the first check that
 fails, in the order given.
 
 - **`prepare_root`.** `Validity` exactly when `t0 < 60` or `t0 + 86400` ≥ 2050 (UTCTime,
