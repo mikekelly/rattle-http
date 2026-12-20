@@ -1,6 +1,6 @@
 # Phase-1 profile
 
-Frozen by Wave 0, 20 December 2026, **revision 5** (CR-1 in WORKSTREAMS.md: deviations D-X3–D-X5, D-H4 and D-H5, D-H3 extended, the serial-length wording; CR-2: D-A6, the orders list in D-A2). Revision 4 applied W0-D2-1 (TLS deviations D-T1–D-T9 and deviation identifiers; per-operation `CryptoLog` limit). Revision 2 followed Astra's Wave 0 review (REVIEWS.md W0-R1) and changed CCS and SNI, the DNS rules, the size table, the deviations, the HTTP dispositions and PEM. Revision 3 followed its re-review (W0-R2) and covers reserved names, the bootstrap pin, serial length, the request-target limit and challenge responses. This is the one profile that every phase-1 run uses: the
+Frozen by Wave 0, 20 December 2026, **revision 6** (CR-9 in WORKSTREAMS.md, after the final reviews: D-T9, D-H2 and D-H4 extended; D-A1's key authorization; the HTTPS adapter's limits as built and F's driver limits; still 27 deviation identifiers). Revision 5 applied CR-1 (deviations D-X3–D-X5, D-H4 and D-H5, D-H3 extended, the serial-length wording) and CR-2 (D-A6, the orders list in D-A2); CR-4 (the status line) and CR-7 (D-J1) followed it. Revision 4 applied W0-D2-1 (TLS deviations D-T1–D-T9 and deviation identifiers; per-operation `CryptoLog` limit). Revision 2 followed Astra's Wave 0 review (REVIEWS.md W0-R1) and changed CCS and SNI, the DNS rules, the size table, the deviations, the HTTP dispositions and PEM. Revision 3 followed its re-review (W0-R2) and covers reserved names, the bootstrap pin, serial length, the request-target limit and challenge responses. This is the one profile that every phase-1 run uses: the
 TLS, ACME, JOSE, PKI and HTTP choices, and the size limits. A change goes through
 [CONVENTIONS.md, "Changing a frozen document"](CONVENTIONS.md#changing-a-frozen-document).
 
@@ -66,7 +66,7 @@ column. Each TLS twin cites the RFC 9846 section that it follows.
 | Path profile | I2 `validate_server` ([PKI](#pki-profile)) | n/a |
 | ChangeCipherSpec | Drops **every** unprotected CCS record of value 0x01 received after the first ClientHello and before the peer's Finished (RFC 9846 §5). Any other CCS value, or a protected CCS, is `unexpected_message`. Our client sends none. | Same. It sends the dummy CCS only in the case above. |
 | KeyUpdate | Not sent. Receiving one is `unexpected_message` ([deviation](#deviations-from-the-standards)). Because of this, the sender closes with `close_notify` while at least one seal remains under the current key. D1 allows exactly 2^24 seals, sequence numbers 0 to 2^24 − 1, and D2 reserves the last one for `close_notify`. | Same |
-| Closure | Sends `close_notify` (warning) before closing its write side. Records whether the peer's `close_notify` arrived before EOF. | Same |
+| Closure | Sends `close_notify` (warning) before closing its write side, except in D-T9's cases. Records whether the peer's `close_notify` arrived before EOF. | Same |
 
 **Records** (RFC 9846 §5):
 
@@ -281,7 +281,7 @@ truncation.
 | HTTP head | 8,192 B | < 1,000 | — | `431` / client `Fail` | E |
 | HTTP body (either direction) | 65,536 B | 32,768 (request); 22,298 (PEM chain) | — | `413` / client `Fail` | E, F |
 | HTTP output queue (per connection) | 73,728 B | ~23,300 | — | refuse the response with `500` | E |
-| Adapter buffers (per connection) | input 16,640 + 8,192 + 65,536; output as above | — | — | close the connection | F |
+| HTTPS adapter (per connection; as built, CR-9) | network bytes held for TLS: 34,314 B (`NET_IN_MAX`: two whole records, 2 × (5 + 2^14 + 256) = 33,290, and 1,024 slack); application data admitted to the HTTP engine: 98,304 B (`ADMIT_MAX`: E's head 8,192 and body 65,536, one record 16,384 and 8,192 slack); E's output per `AppSend`: 16,384 B (`SEND_CHUNK`), into D2's 49,920-byte queue, whose largest `AppSend` on an empty queue is 49,808 B under its running, connected, protected-write and seal-budget premises; witness copies: the sent stream and the request copy at most 73,728 B each (E's `OUTPUT_MAX`), the admitted stream at most `ADMIT_MAX`. These bounds are proved (rattle-cat `app/https`). | — | — | the connection breaks (`AdmitFull` past `ADMIT_MAX`); TLS's reported consumption is applied only if it is at most what was presented | F |
 | PEM chain received (client) | 22,528 B | 22,298 | — | `Fail` | F |
 | URL (advertised or JWS `url`) | 256 B | < 100 | — | `malformed` | F |
 | Replay-Nonce | exactly 22 base64url characters | 22 | — | `malformed` | F |
@@ -290,6 +290,16 @@ truncation.
 | `CryptoLog` entries (per operation) | 256 (`LOG_LIMIT`) | < 200 | — | wrappers fail closed | F |
 | Retained transitions and HTTP records (evidence) | 256 each | < 40 | — | the run fails (`aborted`) | F |
 | Evidence file | 1 MiB | < 64 KiB | — | the run fails | F |
+
+**F's drivers (CR-9; Tested only).** These are the drivers' own limits, in Rust-dialect code
+without functional contracts.
+
+- At most 16,384 bytes per socket read.
+- One connection at a time per server, the rest held in the listen backlog.
+- A 60 s timeout per connection, and a 300 s deadline for the origin-plus-health loop. A timeout
+  closes the connection without `close_notify` (D-T9).
+- At most 200 ACME client steps.
+- One request per connection, with `Connection: close`.
 
 ### Worst-case sizes
 
@@ -339,10 +349,10 @@ Each one is declared in the evidence's `run.profile.deviations` record and in th
    | D-T6 | A ClientHello whose effective certificate-signature list lacks 0x0906 is refused (`handshake_failure`), against §4.5.1.2's SHOULD to send a fallback chain. |
    | D-T7 | No client authentication: a main-handshake CertificateRequest is refused (`unexpected_message`), against the required Certificate response (empty when no suitable certificate exists). |
    | D-T8 | The 32,772-byte handshake body cap can refuse an otherwise valid message; for NewSessionTicket it limits §4.7.1's mandatory silent discard. No tickets: the client discards NewSessionTicket, which §4.7.1 requires of a client without resumption support; the server never sends one. |
-   | D-T9 | A fatal error found while earlier output is still outstanding (or after `close_notify` is queued, or when only the seal reserved for `close_notify` is left) closes the connection without an alert, also where RFC 9846 requires one (e.g. §4.7.2's `unexpected_message` for an unsolicited post-handshake CertificateRequest). |
+   | D-T9 | A fatal error found while earlier output is still outstanding (or after `close_notify` is queued, or when only the seal reserved for `close_notify` is left) closes the connection without an alert, also where RFC 9846 requires one (e.g. §4.7.2's `unexpected_message` for an unsolicited post-handshake CertificateRequest). **Unclean ends (CR-9).** Separately from that fatal-alert case, a connection can end with neither an alert nor our `close_notify`, against §6.1 ("Each party MUST send a close_notify alert before closing its write side of the connection, unless it has already sent some error alert"): (a) intentional transport loss, the injected dropped finalize reply (`response_delivery`), where the CA closes the connection without writing the reply or `close_notify`; (b) a driver timeout (60 s per connection, or the origin-plus-health deadline) or a broken adapter (`Broken`), which closes the socket without an alert. Every other exchange must end with `close_notify`, and F's evidence distinguishes these ends (CR-9). |
 
 2. **ACME.**
-   - **D-A1 Challenges.** The `http-01` challenge is **simulated**: no provisioning, and no validation by HTTP GET on port 80 (RFC 8555 §8.3). No domain control is established.
+   - **D-A1 Challenges.** The `http-01` challenge is **simulated**: no provisioning, and no validation by HTTP GET on port 80 (RFC 8555 §8.3). No domain control is established. The dispatcher computes the key authorization and passes it to the validation policy, which decides without it (`AlwaysValid`, `AlwaysInvalid`). At the final pins it was computed but not passed (final composition review, finding 15); F passes it in CR-9.
    - **D-A2 Missing POST-as-GET support.** The directory and newNonce do not accept POST-as-GET, against §6.3. They answer `405` with `Allow`. (The account `orders` list is implemented: DECISIONS.md 1, CR-2.)
    - **D-A3 Algorithms.** ES256 is not supported, against §6.2's mandatory-to-implement requirement.
    - **D-A4 Omitted operations.** No `revokeCert`, `keyChange`, `onlyReturnExisting`, `contact` or account deactivation.
@@ -356,9 +366,9 @@ Each one is declared in the evidence's `run.profile.deviations` record and in th
    - **D-X5 Extension encodings.** Key identifiers (SKI, AKI keyIdentifier) of exactly 20 octets, a basicConstraints pathLenConstraint below 128, and a keyUsage of one octet. Certificates that B or a conforming OpenSSL configuration generates are unaffected by D-X3–D-X5.
 4. **HTTP.**
    - **D-H1 Request forms.** Origin-form only. Absolute-form, which RFC 9112 §3.2.2 requires servers to accept, gets `501`.
-   - **D-H2 Framing.** No chunked coding (mandatory for HTTP/1.1 recipients) and no persistence, `Expect`, trailers or pipelining. One request per connection.
+   - **D-H2 Framing.** No chunked coding (mandatory for HTTP/1.1 recipients) and no persistence, `Expect`, `Upgrade`, trailers or pipelining. One request per connection. A request carrying `Upgrade` gets `501`, where RFC 9110 §7.8 lets a server ignore the field (CR-9).
    - **D-H3 Client.** It refuses 1xx responses and close-delimited bodies, obs-fold in responses (RFC 9112 §5.2 asks a user agent to replace it with SP), and any status line other than `HTTP/1.1` (RFC 9112 §2.3 asks a recipient to process a higher 1.x minor version as 1.1).
-   - **D-H4 Server strictness.** Empty lines before a request line are not skipped (RFC 9112 §2.2 SHOULD); any version other than `HTTP/1.1` gets `501` rather than §15.6.6's `505`, which is outside I3's status set.
+   - **D-H4 Server strictness.** Empty lines before a request line are not skipped (RFC 9112 §2.2 SHOULD); any version other than `HTTP/1.1` gets `501` rather than §15.6.6's `505`, which is outside I3's status set. The request line is limited to 2,100 octets (`400` beyond), below RFC 9112 §3's RECOMMENDED support for request lines of at least 8,000 octets (CR-9; rattle-http1 `docs/SPEC-REVIEW.md`).
    - **D-H5 400 versus 501.** Exact for origin-form, asterisk-form (OPTIONS only), the Transfer-Encoding coding order (`chunked` last and once → `501`, else `400`) and the token lists. Coarser than RFC 3986/9110 for the inner grammar of absolute- and authority-form targets (some invalid ones get `501`, not `400`) and for parameterised transfer codings and expectations (`400`, not `501`). Nothing is accepted or dispatched either way.
 5. **PEM (D-P1).** Our client accepts only the strict LF form above.
 6. **JOSE (D-J1, CR-7).** Closed member sets: the flattened envelope exactly `protected`/`payload`/`signature`, the protected header exactly `alg`/`nonce`/`url` and one of `jwk`/`kid`, the AKP `jwk` exactly `kty`/`alg`/`pub`; any other member is refused (ACME.md rows 7–8), against RFC 7515 §4 and §7.2.1–7.2.2 and RFC 7517 §4, which require a recipient to ignore unrecognised members.
