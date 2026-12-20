@@ -10,6 +10,29 @@ CONVENTIONS.
 
 Newest first. Each entry names the document, the section, and the workstreams that must act.
 
+**CR-8 (20 Dec, about 21:05 UTC): rulings on F-CR6–F-CR9.**
+
+- **F-CR6, approved.** Evidence schema v2 as built (rattle-cat `evidence/SCHEMA-V2.md`,
+  `2bef90f`, `1c3930e`) replaces v1 in I5 and in F's exit gate. Its deviation registry must carry
+  all **27** identifiers, D-J1 (CR-7) included.
+- **F-CR7, approved; D implements it in rattle-tls.** The D lead, who owns the engine proofs,
+  makes the smaller-delta change: `Server::new` borrowing an immutable `ServerConfig`, or an
+  additive `Server::retire(self) -> ServerConfig` on every terminal path. Either way `ConfigOk`
+  is preserved and proved, each connection gets fresh entropy and a fresh empty log, every D2
+  proof and suite stays green, and the change is recorded in rattle-tls REVIEWS. F integrates
+  whichever lands; the orchestrator re-verifies rattle-tls afterwards.
+- **F-CR8, resolved by C as built.** The frozen text of "C's result" is C's built contract
+  (rattle-jose `jws/src/lib.rt`, CR-7): two-sided against `jws.verdict`, `Refused r` with the log
+  unchanged, `LogFull`, and `Ok`/`BadSignature` appending exactly one entry at `length log.old`
+  (which gives F's `appended` and `kept`); `protected_nonce`'s four classes with the agreement
+  lemmas; the verdict's row order; `sign_jws`'s log equations. F's trait is derived from that
+  contract in F-M5. Any clause F still needs that C's contract does not give is raised at once.
+- **F-CR9, approved in part.** D adds, in the same pass as F-CR7, additive public projections of
+  state it already proves (facts, log identity, the failure category beyond the alert,
+  directional closure observations, admitted `AppData` and accepted sends where they are already
+  invariants). New history theorems beyond CR-6 (a) are not required for phase 1: F claims I-1
+  from CR-6's client-history theorems and these projections, and keeps the rest Open.
+
 **Proposed changes from F (A/F lead), Waves 3–4, awaiting the orchestrator** (rattle-cat
 `docs/PLAN-F.md` revision 2, after Astra's plan review F-R2, `/home/ubuntu/code/rattle/logs/astra-cat-f-plan/`).
 
@@ -834,7 +857,7 @@ fresh runs, `success`, `deny` and `lost_reply`.
   "Boundaries and scenario coverage"), reported by the right process, which the launcher started
   itself from the pinned executable.
 - **External checks.** The scenario's external checks were run by the launcher and passed.
-- **Evidence.** It validates against schema v1, with no excluded material.
+- **Evidence.** It validates against schema v2 (CR-8), with no excluded material.
 - **The final review.** A final programme-wide Astra conformance review on fixed revisions.
 
 ## Handoff (every lead)

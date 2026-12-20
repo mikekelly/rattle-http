@@ -48,7 +48,7 @@ these.
 | I2 PKI | B, `rattle-pki` | A, D2 (`validate_server`), F (bootstrap, CSR building, enrollment checks) |
 | I3 engines | E (HTTP/1.1), D2 (TLS), F (adapter, health driver) | F |
 | I4 ACME model | A, `rattle-cat/acme` | F (binding, signer, dispatcher, evidence) |
-| I5 evidence | F, `rattle-cat` (schema v1 and the launcher exist now) | the harness and the final review |
+| I5 evidence | F, `rattle-cat` (schema v2 since CR-8, and the launcher) | the harness and the final review |
 | D1 record and key schedule | D1, `rattle-tls` (`docs/PLAN.md`) | D2 only. It must satisfy PROFILE.md. |
 
 **Abstract types before providers land.** A and others use their own local abstract types
@@ -618,7 +618,7 @@ identification.
 
 ## I5. Evidence
 
-The machine-checkable schema (v1, revised before first use in Wave 0 revision 2) and the
+The machine-checkable schema (v2 since CR-8, rattle-cat `evidence/SCHEMA-V2.md`; v1 was revised before first use in Wave 0 revision 2) and the
 validator are in `rattle-cat/evidence/`. The launcher that produces integration evidence is
 `rattle-cat/acceptance/run.py --provider command`.
 
