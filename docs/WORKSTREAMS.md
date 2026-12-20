@@ -10,7 +10,7 @@ CONVENTIONS.
 
 Newest first. Each entry names the document, the section, and the workstreams that must act.
 
-**CR-8 (20 Dec, about 21:05 UTC): rulings on F-CR6–F-CR9.**
+**CR-8 (20 Dec, 20:55 UTC): rulings on F-CR6–F-CR9.**
 
 - **F-CR6, approved.** Evidence schema v2 as built (rattle-cat `evidence/SCHEMA-V2.md`,
   `2bef90f`, `1c3930e`) replaces v1 in I5 and in F's exit gate. Its deviation registry must carry
@@ -64,7 +64,7 @@ Newest first. Each entry names the document, the section, and the workstreams th
   replaces the exit gate's "validates against schema v1" with "schema v2" and I5's version
   reference. Built and tested in rattle-cat (`2bef90f`, `1c3930e`; 140 harness tests).
 
-**CR-7 (20 Dec, about 20:00 UTC): C-CR1–C-CR4 approved as built.** Applied in INTERFACES.md
+**CR-7 (20 Dec, 19:51 UTC): C-CR1–C-CR4 approved as built.** Applied in INTERFACES.md
 ("C's result", as built), ACME.md rows 4 and 10, and PROFILE.md (deviation D-J1; 27 identifiers
 now, within schema v2's 32).
 
@@ -75,7 +75,7 @@ now, within schema v2's 32).
 - **C-CR4.** One bounded parser decides both the verdict and whether a nonce is identified, so F's
   nonce handling cannot disagree with C. F adds C's listed integration cases to its traces.
 
-**CR-6 (20 Dec, about 19:50 UTC): D2 handoff and two PLAN-D2 §4 corrections.**
+**CR-6 (20 Dec, 19:43 UTC): D2 handoff and two PLAN-D2 §4 corrections.**
 
 - **Conditional handoff.** D2 at rattle-tls `acb9b6e` (driver `b2a91866…`; Astra D2 review accepted
   at `4ffe8ce`) is handed to F for integration. The I3 obligations proved as state invariants and
@@ -151,11 +151,11 @@ each is reversible. None changes a running workstream's code except F's error ma
   header's selection)). F keeps that `body` as the ghost witness when it builds
   `AuthenticatedRequest`.
 
-**CR-5 (20 Dec, about 19:35 UTC): B-CR9 approved as built** (rattle-pki `ef67e27`, `pki/` only,
+**CR-5 (20 Dec, 19:31 UTC): B-CR9 approved as built** (rattle-pki `ef67e27`, `pki/` only,
 additive; outside D2's build closure). F's signer calls `issue_by_intermediate` and reads
 `.signature()`; the issuer binding stays proved only inside `issue_by_*`.
 
-**CR-4 (20 Dec, about 18:55 UTC): E-CR4 approved.** PROFILE.md's generated maximum for the
+**CR-4 (20 Dec, 18:51 UTC): E-CR4 approved.** PROFILE.md's generated maximum for the
 status line is now "< 48": E keeps RFC 6585's standard reason phrase for 431 (44 bytes without
 CRLF). Editorial; the accepted limit (512) and every known answer are unchanged.
 
@@ -214,7 +214,7 @@ E-R2, finding S6; rattle-http1 `docs/REVIEWS.md`).
   generated maximum must stay below 40: shorten the reason phrase (it is optional text), which
   changes E's error responses and their known answers.
 
-**CR-3 (20 Dec, about 18:10 UTC).** F-CR5 approved: THEOREM.md's H-WRAP-SIGN now has F-CR5's
+**CR-3 (20 Dec, 17:59 UTC).** F-CR5 approved: THEOREM.md's H-WRAP-SIGN now has F-CR5's
 wording, and H-WRAP-KEYGEN names `generate_*_from`. **Shared-crate protocol from now on:**
 B, C, D2 and F consume `rattle-http/shared` through a `local_path_override` to the live tree, so
 a change there is an edit under their builds. Any further change to `shared/` is first announced
@@ -222,7 +222,7 @@ here and to the orchestrator, lands between builds, and is never only a docs cha
 The F-R1 fixes (`e8a359b..fbe939b`) are additive: the new `generate_*_from` functions, tests,
 plants and documents; no existing contract changed. Consumers rebuild against `fbe939b`.
 
-**CR-2 (20 Dec, about 18:00 UTC): A-CR2 and A-CR3 approved as built.** Applied in ACME.md,
+**CR-2 (20 Dec, 17:50 UTC): A-CR2 and A-CR3 approved as built.** Applied in ACME.md,
 INTERFACES.md I4 "Expiry" and PROFILE.md revision 5.
 
 - **A-CR2.** New deviation **D-A6 Lifetimes**: `valid` authorizations and `processing` or `valid`
@@ -232,7 +232,7 @@ INTERFACES.md I4 "Expiry" and PROFILE.md revision 5.
   the orders that are not `invalid`, in creation order, 16 per page with `Link: rel="next"`.
   D-A2 no longer lists it.
 
-**CR-1 (20 Dec, about 17:45 UTC): the orchestrator's rulings on E-CR1–3, B-CR1–8, F-CR1–4 and
+**CR-1 (20 Dec, 17:32 UTC): the orchestrator's rulings on E-CR1–3, B-CR1–8, F-CR1–4 and
 A-CR1.** All approved as built, with the wording below. Applied in INTERFACES.md (CR-1 marks),
 PROFILE.md revision 5 and THEOREM.md's ledger. No running workstream has to change code.
 
