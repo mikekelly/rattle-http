@@ -18,24 +18,27 @@ in the sibling repositories listed below. This repository holds what they share:
 - [`tools/slice-lock`](tools/slice-lock), an optional build helper.
 
 **Status: research code. Not audited. No constant time, and no erasure of secrets. The final
-independent reviews found that the programme "does not conform" as it stood at its final pins;
-change rulings CR-9 to CR-11 record the dispositions. Read [docs/STATUS.md](docs/STATUS.md) and
-[docs/THEOREM.md](docs/THEOREM.md) before relying on anything here.**
+independent reviews found that the programme "does not conform" as it stood at the revisions
+they read; change rulings CR-9 to CR-11 record the dispositions. Read
+[docs/STATUS.md](docs/STATUS.md) and [docs/THEOREM.md](docs/THEOREM.md) before relying on
+anything here.**
 
 ## At a glance
 
-- **What runs.** The phase-1 gate passed its three scenarios, `success`, `deny` and
-  `lost_reply`, at the final pins: 30/30, 21/21 and 24/24 required items, and 5/5, 3/3 and 4/4
-  external checks. Some items were credited on refusal paths, so the counts are the launcher's,
-  not yet I5-conformant evidence
-  ([docs/STATUS.md](docs/STATUS.md#results-historical-and-at-the-final-pins)).
+- **What runs.** At the published pins (rattle-cat `c8eff20`, every library taken from its
+  GitHub commit), the phase-1 gate passed its three scenarios, `success`, `deny` and
+  `lost_reply`: 24/24, 17/17 and 20/20 required items crossed by checked code; 6/6, 4/4 and 4/4
+  observed by tested adapter code (the HTTPS and socket items); and 5/5, 3/3 and 4/4 external
+  checks. The evidence is schema v3 at PROFILE revision 7. The gate was reproduced from a fresh
+  clone; no review has read it
+  ([docs/STATUS.md](docs/STATUS.md#the-phase-1-gate-at-the-published-pins)).
 - **The end-to-end theorem is a reviewed argument, not a mechanized proof.** T5 (success),
   T5-deny and T5-lost are **reviewed, conditional on** the open implementation refinements
   **R-TLS-HIST** and **R-APP**, and T5-deny also on **R-POLICY**
   ([docs/THEOREM.md](docs/THEOREM.md#the-theorems)). All three refinements are open.
 - **Its implementation premises are tested only.** Implications I-1, I-2, I-4, I-5, I-6 and I-7
-  are **tested only** at the final pins. The conclusions hold of the built programme only as far
-  as those premises do.
+  are **tested only**, at the final pins (THEOREM.md, CR-9) and in rattle-cat's claims at the
+  published pins. The conclusions hold of the built programme only as far as those premises do.
 - **Proved, per library.** Each repository has a proved driver and a claims table whose statuses
   are Proved, Proved given named hypotheses, Reviewed, Tested only and Open. In `shared/`, the
   wrappers' log equations, the demonstrator's two-sided `accept` contract and the DNS-name check
@@ -47,9 +50,9 @@ change rulings CR-9 to CR-11 record the dispositions. Read [docs/STATUS.md](docs
   validation; no revocation. The 27 deviations from the standards are listed in
   [docs/PROFILE.md](docs/PROFILE.md#deviations-from-the-standards).
 - **Review record.** Astra 6.3 (GPT-6.3) reviewed the design, the plans, the libraries and the
-  composition. The two final reviews and the re-review found "Does not conform"; the final
-  consistency check rated the three remaining findings "Partly". Verdicts and dispositions are
-  in [docs/REVIEWS.md](docs/REVIEWS.md).
+  composition. The two final reviews, the re-review and the final consistency check found "Does
+  not conform"; the final check rated the three remaining findings "Partly". No review has read
+  the published pins. Verdicts and dispositions are in [docs/REVIEWS.md](docs/REVIEWS.md).
 
 ## Repositories
 
@@ -63,13 +66,23 @@ change rulings CR-9 to CR-11 record the dispositions. Read [docs/STATUS.md](docs
 | [rattle-http1](https://github.com/mikekelly/rattle-http1) | E | The HTTP/1.1 twin, and the request and response engines |
 | rattle-http (this repository) | programme, F | The frozen documents and the shared crate |
 
-The revision of each repository that the gate and the final reviews used (its *final pin*), and
-its status there, are in [docs/STATUS.md](docs/STATUS.md#repositories).
+The revisions that the final reviews read (the *final pins*), the published pins at which the
+authoritative gate ran, and each repository's status are in
+[docs/STATUS.md](docs/STATUS.md#published-pins).
 
 ## Quick start
 
 This repository's only code is the shared crate and its demonstrator. To run the whole
 scenario, go to [rattle-cat](https://github.com/mikekelly/rattle-cat).
+
+**For rattle-cat's gate, check out the pinned commit, not `main`.** The acceptance launcher reads
+`docs/PROFILE.md` from a rattle-http checkout beside rattle-cat, and refuses to start unless that
+checkout is at exactly the `rattle_http_shared` pin,
+`bfbd2d467a771b83264cb9a32ebc3b33198af12c`, with PROFILE.md unmodified. This repository's `main`
+has moved past `bfbd2d4` with commits that leave PROFILE.md unchanged (documentation, comments
+and `tools/slice-lock`), so clone it next to rattle-cat and run
+`git -C rattle-http checkout --detach bfbd2d467a771b83264cb9a32ebc3b33198af12c`
+([docs/STATUS.md](docs/STATUS.md#the-profilemd-checkout-for-the-gate)).
 
 **Prerequisites.** x86-64 Linux, Bazel (the version in `shared/.bazelversion`), Python 3, and a
 checkout of [Rattle](https://github.com/anthropics/rattle) at commit
@@ -103,7 +116,7 @@ A suggested reading order:
 | 3 | [docs/INTERFACES.md](docs/INTERFACES.md) | I0 shared types; I1 signing and verification through a runtime `CryptoLog`, with the three obligations at each crypto boundary; I2 PKI (`ValidatedPeer`); I3 sans-IO engines; I4 ACME model, the five issuance counters and history invariants H1–H12; I5 evidence (schema v3 since CR-10) |
 | 4 | [docs/ACME.md](docs/ACME.md) | Retry and refusal semantics, failure injection points, and newOrder's non-idempotence |
 | 5 | [shared/README.md](shared/README.md) | The I1 crate `rattle_http_shared`: its claims table, the I1 demonstrator and its last result. Its proofs and planted bugs are in [shared/docs/PROOFS.md](shared/docs/PROOFS.md), and its specification review in [shared/docs/SPEC-REVIEW.md](shared/docs/SPEC-REVIEW.md). |
-| 6 | [docs/STATUS.md](docs/STATUS.md) | The programme's status after the last review round, each repository's final pin, the gate's results (historical and at the final pins), and the list of change rulings CR-1–CR-11 |
+| 6 | [docs/STATUS.md](docs/STATUS.md) | The programme's status at publication: the revisions the reviews read (history), the published pins and the authoritative gate at them, the PROFILE.md checkout the gate needs, and the list of change rulings CR-1–CR-12 |
 | 7 | [docs/REVIEWS.md](docs/REVIEWS.md) | Independent reviews of this package and their dispositions, including the final reviews |
 | 8 | [docs/WORKSTREAMS.md](docs/WORKSTREAMS.md) | Workstreams A, B, C, D1, D2, E and F: scope, milestones, exit criteria, waves and briefs. Change rulings are at the top. |
 | 9 | [docs/CONVENTIONS.md](docs/CONVENTIONS.md) | Repositories, Bazel modules and the pin set, proved drivers, claims tables, planted bugs, build rules, Astra reviews, and the change procedure |
@@ -123,7 +136,8 @@ The review run logs that the records name (`astra-…`) are not published.
   every boundary here carries.
 - [rattle-mldsa](https://github.com/mikekelly/rattle-mldsa) and
   [rattle-sha3](https://github.com/mikekelly/rattle-sha3): the shared crate's dependencies. The
-  programme's full pin set is in [docs/CONVENTIONS.md](docs/CONVENTIONS.md#pin-set).
+  programme's pin set of 20 December is in [docs/CONVENTIONS.md](docs/CONVENTIONS.md#pin-set),
+  and the published pins are in [docs/STATUS.md](docs/STATUS.md#published-pins).
 - The programme's repositories, listed [above](#repositories).
 
 ## License
