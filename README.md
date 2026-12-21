@@ -41,11 +41,11 @@ repository's own README and `docs/REVIEWS.md` hold its claims table and review r
 
 | Repo | Workstreams | Final pin | Status |
 |---|---|---|---|
-| [rattle-cat](../rattle-cat) | A (ACME lifecycle), F (integration, evidence) | `d4e4335` | A: H1–H12 and RETRY proved over the twin, and `transition` proved equal to the twin's step; A0 released (A-R5). F: the `ca` and `enroll` drivers, the launcher and evidence schema v2 (CR-8; v3 from CR-10). CR-9: F narrows its claims and fixes the evidence (WORKSTREAMS.md). |
-| [rattle-pki](../rattle-pki) | B | `ef67e27` | I2 built (B-CR1–B-CR9); reviews B-R1–B-R3. CR-9: `issue_by_*`'s binding becomes a biconditional, and B's records are corrected. |
-| [rattle-jose](../rattle-jose), with rattle-sha2's `sha256` worktree | C | `804f7a6`; `cd39a31` | JOSE, the codecs and one-shot SHA-256 built (C-CR1–C-CR4, CR-7); reviews C-R1–C-R3. CR-9: planted bugs rerun in disposable copies; the RFC 9964 code-component notice. |
-| [rattle-tls](../rattle-tls) | D1, D2 | `52af737` | D1's records and key schedule; D2's engines, handed over under CR-6 with the I3 history theorems partly Open; F-CR7 and part of F-CR9 delivered (CR-8). CR-9: the record known answers join the driver's closure; the Open lists and NOTICE completed. |
-| [rattle-http1](../rattle-http1) | E | `1216dc8` | Engines, serialization and the partition theorems; E-R2 and its re-review; E-CR4 (CR-4). CR-9: two README phrases. |
+| [rattle-cat](https://github.com/mikekelly/rattle-cat) | A (ACME lifecycle), F (integration, evidence) | `d4e4335` | A: H1–H12 and RETRY proved over the twin, and `transition` proved equal to the twin's step; A0 released (A-R5). F: the `ca` and `enroll` drivers, the launcher and evidence schema v2 (CR-8; v3 from CR-10). CR-9: F narrows its claims and fixes the evidence (WORKSTREAMS.md). |
+| [rattle-pki](https://github.com/mikekelly/rattle-pki) | B | `ef67e27` | I2 built (B-CR1–B-CR9); reviews B-R1–B-R3. CR-9: `issue_by_*`'s binding becomes a biconditional, and B's records are corrected. |
+| [rattle-jose](https://github.com/mikekelly/rattle-jose), with rattle-sha2's `sha256` worktree | C | `804f7a6`; `cd39a31` | JOSE, the codecs and one-shot SHA-256 built (C-CR1–C-CR4, CR-7); reviews C-R1–C-R3. CR-9: planted bugs rerun in disposable copies; the RFC 9964 code-component notice. |
+| [rattle-tls](https://github.com/mikekelly/rattle-tls) | D1, D2 | `52af737` | D1's records and key schedule; D2's engines, handed over under CR-6 with the I3 history theorems partly Open; F-CR7 and part of F-CR9 delivered (CR-8). CR-9: the record known answers join the driver's closure; the Open lists and NOTICE completed. |
+| [rattle-http1](https://github.com/mikekelly/rattle-http1) | E | `1216dc8` | Engines, serialization and the partition theorems; E-R2 and its re-review; E-CR4 (CR-4). CR-9: two README phrases. |
 | rattle-http (this repository), `shared/` | F | `a4a8f03` | The I1 demonstrator passed (F-I1-GATE); F-R1 "conforms with changes", fixed at `fbe939b`. `shared/` is unchanged since `fbe939b`. |
 
 ## Results: historical and at the final pins
@@ -82,6 +82,16 @@ repository's own README and `docs/REVIEWS.md` hold its claims table and review r
 | CR-9 | 22:50 | The final reviews' dispositions: I-5 and I-6 tested only; R-TLS-HIST and R-APP; T5-lost's prefix safety; I-9; I2 and I4 as built; ACME.md; PROFILE revision 6 |
 | CR-10 | 23:41 | The re-review's remaining findings: C3, C6 (with R-POLICY), schema v3 and the PROFILE revision in the evidence, PROFILE revision 7 (D-T9's injected loss), small should-fixes, L13 in rattle-tls |
 | CR-11 | 00:07 (21 Dec) | The final check: success observations split into proved and tested only; R-POLICY propagated; `quiet` narrowed; schema v3 amended before release; one final gate |
+
+## Paths in these documents
+
+The programme ran on one build host. Paths under `/home/ubuntu/code` in these documents (review
+logs under `rattle/logs/`, the donor checkouts, the `verify-final*` reproduction trees) refer to that
+host and are not published; the review verdicts' substance and dispositions are recorded here and in
+each repository's `docs/REVIEWS.md`. To build `shared/` elsewhere you need only a sibling checkout of
+[Rattle](https://github.com/anthropics/rattle) at `3237c1496bb7566637d2bacf51c67d8c984d4e56` next to
+this repository (its MODULE uses `../../rattle/rattle`); the other dependencies are fetched by Bazel
+from their pinned GitHub commits.
 
 ## Tools
 
