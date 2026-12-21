@@ -9,15 +9,16 @@ HTTPS in [Rattle](https://github.com/anthropics/rattle). The tracer bullet works
 3. Every boundary in between carries evidence of the
    [rattle-crypto](https://github.com/mikekelly/rattle-crypto#the-method) kind.
 
-**Status, 20 December 2026, after the final reviews (CR-9) and the re-review (CR-10).** The
-design is frozen: Wave 0 revision 3, with the change rulings CR-1–CR-10 in
+**Status, 21 December 2026, after the final reviews (CR-9), the re-review (CR-10) and the final
+check (CR-11).** The design is frozen: Wave 0 revision 3, with the change rulings CR-1–CR-11 in
 [WORKSTREAMS.md](docs/WORKSTREAMS.md). Every workstream has built its repository, and the
 phase-1 gate passed its three scenarios at the final pins. Both final Astra reviews found that
 the programme **does not conform** as it stood at those pins. CR-9 records the dispositions.
 Astra's re-review after CR-9 still found "Does not conform": 8 of the 10 blocking findings are
-resolved, and C3, C6 and the evidence versioning remain (CR-10). This repository
-holds the frozen documents and the shared crate `shared/` (I0 and I1), and no protocol code. It
-is a private local draft and has not been pushed.
+resolved, and C3, C6 and the evidence versioning remain (CR-10). Astra's final consistency check
+rated those three "Partly"; CR-11 rules on what remained, ahead of one final gate. This
+repository holds the frozen documents and the shared crate `shared/` (I0 and I1), and no
+protocol code. It is a private local draft and has not been pushed.
 
 ## Documents
 
@@ -80,6 +81,7 @@ repository's own README and `docs/REVIEWS.md` hold its claims table and review r
 | CR-8 | 20:55 | F-CR6 (schema v2), F-CR7, F-CR8 and F-CR9 in part |
 | CR-9 | 22:50 | The final reviews' dispositions: I-5 and I-6 tested only; R-TLS-HIST and R-APP; T5-lost's prefix safety; I-9; I2 and I4 as built; ACME.md; PROFILE revision 6 |
 | CR-10 | 23:41 | The re-review's remaining findings: C3, C6 (with R-POLICY), schema v3 and the PROFILE revision in the evidence, PROFILE revision 7 (D-T9's injected loss), small should-fixes, L13 in rattle-tls |
+| CR-11 | 00:07 (21 Dec) | The final check: success observations split into proved and tested only; R-POLICY propagated; `quiet` narrowed; schema v3 amended before release; one final gate |
 
 ## Tools
 

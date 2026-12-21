@@ -10,6 +10,39 @@ CONVENTIONS.
 
 Newest first. Each entry names the document, the section, and the workstreams that must act.
 
+**CR-11 (21 Dec, 00:07 UTC): the final consistency check.** Astra's final check (REVIEWS.md,
+`astra-final-check`; `/home/ubuntu/code/verify-final2/`, rattle-cat `db9e3e3`, rattle-http
+`73887f8`) found **"Does not conform"**, with C3, C6 and the versioning each **"Partly"**. This
+is the last consistency round before publication.
+
+- **What stands.** Both positive log-entry implications of `dispatch` are established, signer
+  credit requires a successful production, and the six adapter items are separated in the
+  launcher and the archived evidence. I-L, `ClientTls`, the enrollment timeout and D-T9 are
+  corrected, an unavailable failure origin is honestly `unknown`, and L13 is accurately marked
+  partly fixed. No dispatcher postcondition was weakened.
+- **What remained.** INTERFACES.md I5 and THEOREM.md still claimed universal proved success
+  observations (C3). R-POLICY was missing from rattle-cat's claims, claims matrix, CA emitter and
+  archived claims, schema v3 could not express it, and rattle-cat README:93 overstated `quiet`
+  for authentication refusals generally (C6). A fresh gate would fail validation: `run.py` reads
+  PROFILE revision 7, while schema v3 required exactly 6 (versioning).
+
+**Rulings:**
+
+1. **The success observations, split (INTERFACES.md I5, THEOREM.md "Boundaries"; applied).**
+   Proved: the dispatcher's observations (`authenticated`, `csr_verified`, the transitions,
+   signer runs and leaves), per `dispatch`'s ensures. Tested only: the six HTTPS and socket
+   items `ca:socket`, `enroll:socket`, `ca:http_server`, `enroll:http_client`,
+   `enroll:http_server_origin` and `enroll:health`, observed by tested adapter code
+   (`crossed_by: tested_adapter`); proving them is Open.
+2. **R-POLICY propagated (F).** Into rattle-cat's claims, the claims matrix, the CA's emitter and
+   the schema, so that I-D and T5-deny carry it everywhere they are claimed.
+3. **`quiet` narrowed (F).** rattle-cat README:93 states `quiet` for its proved result paths only.
+4. **Schema v3 amended in place (F).** It was never released, so it is amended rather than
+   bumped: the profile revision becomes a bounded integer, and `cases.py` checks that it equals
+   PROFILE.md's revision exactly. CONVENTIONS.md's change procedure and INTERFACES.md I5 say so
+   (applied).
+5. **One final gate (F).** After publication's pin conversion, with its archive retained.
+
 **CR-10 (20 Dec, 23:41 UTC): the re-review's remaining findings.** Astra's re-review of the CR-9
 fix round (REVIEWS.md, `astra-final-rereview`; clean checkouts in
 `/home/ubuntu/code/verify-final2/`, rattle-cat `8a3450f` with the gate at `080745a`) found

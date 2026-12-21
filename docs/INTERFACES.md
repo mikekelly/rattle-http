@@ -1,6 +1,6 @@
 # Frozen interfaces I0–I5
 
-**Frozen by Wave 0, 20 December 2026, revision 3; W0-D2-1 and the change rulings CR-1 applied** (CR-1, WORKSTREAMS.md: I1 log ids, entropy failure and KeyGen roles; I2 fallible preparation, `CsrError`, issuer binding and `issue_by_*`; I3 HTTP error responses; I4 `sign_actions`. I3 TLS client (3) reads "admitted" plaintexts; `LOG_LIMIT` prose; I2 `validate_server` log framing and `LogFull`, below). **CR-9 applied** after the final reviews: I2 preparation as built, `assemble`'s scope and `issue_by_*`'s two-sided binding (rattle-pki `1b15d58`); I4 and F's signer. **CR-10 applied** after the re-review: what F proves of authentication refusals, and I5 schema v3. Revision 2 followed Astra's Wave 0 review
+**Frozen by Wave 0, 20 December 2026, revision 3; W0-D2-1 and the change rulings CR-1 applied** (CR-1, WORKSTREAMS.md: I1 log ids, entropy failure and KeyGen roles; I2 fallible preparation, `CsrError`, issuer binding and `issue_by_*`; I3 HTTP error responses; I4 `sign_actions`. I3 TLS client (3) reads "admitted" plaintexts; `LOG_LIMIT` prose; I2 `validate_server` log framing and `LogFull`, below). **CR-9 applied** after the final reviews: I2 preparation as built, `assemble`'s scope and `issue_by_*`'s two-sided binding (rattle-pki `1b15d58`); I4 and F's signer. **CR-10 applied** after the re-review: what F proves of authentication refusals, and I5 schema v3. **CR-11 applied:** I5's success observations split into proved and tested only; schema v3's profile revision. Revision 2 followed Astra's Wave 0 review
 (REVIEWS.md, W0-R1). Revision 3 followed its re-review (W0-R2) and adds four things:
 
 - per-operation `CryptoLog`s with exact list equations;
@@ -652,7 +652,7 @@ identification.
 
 ## I5. Evidence
 
-The machine-checkable schema (v3 since CR-10: CR-9 changed required fields, so v2 is not reused; v2 was CR-8's, rattle-cat `evidence/SCHEMA-V2.md`; v1 was revised before first use in Wave 0 revision 2) and the
+The machine-checkable schema (v3 since CR-10: CR-9 changed required fields, so v2 is not reused; v3 was amended in place before its release in CR-11, so that the profile revision is a bounded integer that the cases check against PROFILE.md's exact revision; v2 was CR-8's, rattle-cat `evidence/SCHEMA-V2.md`; v1 was revised before first use in Wave 0 revision 2) and the
 validator are in `rattle-cat/evidence/`. The launcher that produces integration evidence is
 `rattle-cat/acceptance/run.py --provider command`.
 
@@ -679,9 +679,15 @@ validator are in `rattle-cat/evidence/`. The launcher that produces integration 
 **The emitter's contract (F).**
 
 - **Proved.** Each observation record is computed by a proved function. Each `*_sha256` is
-  the SHA-256 of the named public object's bytes at the named point, each counter is read from
-  model state, and each boundary item is recorded only on the path where the checked function
-  returned success.
+  the SHA-256 of the named public object's bytes at the named point, and each counter is read
+  from model state.
+- **Success observations, split (CR-11).** Proved: the dispatcher's observations
+  (`authenticated`, `csr_verified`, the transitions, signer runs and leaves), per `dispatch`'s
+  ensures. Tested only: the six HTTPS and socket items `ca:socket`, `enroll:socket`,
+  `ca:http_server`, `enroll:http_client`, `enroll:http_server_origin` and `enroll:health`. They
+  are observed by tested adapter code (`crossed_by: tested_adapter`), and proving them is
+  **Open**. The other items are `crossed_by: checked` (reported by the owning, attested
+  process); this contract claims no more for them.
 - **Reviewed and tested.** The final serialization and the write to the run directory. Driver
   output has no Rattle contract (THEOREM.md).
 - **Live runs.** They never write seeds, `rnd` or entropy anywhere. Only fixture runs may name

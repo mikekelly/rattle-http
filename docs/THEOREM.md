@@ -1,7 +1,8 @@
 # The stage-5 composition theorem
 
-**Frozen by Wave 0, 20 December 2026, revision 3; change rulings CR-1, CR-3, CR-9 and CR-10
-applied.** CR-9 (WORKSTREAMS.md) followed Astra's final reviews (REVIEWS.md,
+**Frozen by Wave 0, 20 December 2026, revision 3; change rulings CR-1, CR-3, CR-9, CR-10 and
+CR-11 applied.** CR-11 splits the boundary items' success observations into proved and tested
+only. CR-9 (WORKSTREAMS.md) followed Astra's final reviews (REVIEWS.md,
 `astra-final-2026-12-20`). It gives each implication a status at the final pins, with I-5 and
 I-6 tested only. It names the open implementation refinements R-TLS-HIST and R-APP, on which
 I-8, I-D, I-L, T5, T5-deny and T5-lost are conditional (I-9 on R-TLS-HIST). It states T5-lost's
@@ -147,12 +148,19 @@ on R-TLS-HIST and R-APP**, and T5-deny also on R-POLICY. Two things are kept apa
 ## Boundaries and scenario coverage
 
 The launcher computes `boundaries` in the evidence from the **items** that each driver reports
-crossing. An item is recorded only on the path where the checked function returned success
-(I5's emitter contract). An integration case passes only when every item that it requires was
-reported by the right process, and that process was launched by the launcher from the pinned
-executable. At the final pins some items were also credited on refusal paths, against that
-contract (composition finding 3). F replaces them with proved, operation-specific success
-observations in CR-9.
+crossing. An integration case passes only when every item that it requires was reported by the
+right process, and that process was launched by the launcher from the pinned executable. At the
+final pins some items were also credited on refusal paths (composition finding 3). Since CR-9
+and CR-11 the success observations are split (I5's emitter contract):
+
+- **Proved.** The dispatcher's observations (`authenticated`, `csr_verified`, the transitions,
+  signer runs and leaves), per `dispatch`'s ensures.
+- **Tested only.** The six HTTPS and socket items `ca:socket`, `enroll:socket`,
+  `ca:http_server`, `enroll:http_client`, `enroll:http_server_origin` and `enroll:health`. They
+  are observed by tested adapter code (`crossed_by: tested_adapter`), and proving them is
+  **Open**.
+- **The rest.** The other items are `crossed_by: checked`: reported by the owning, attested
+  process. No more is claimed for them here.
 
 | Id | Boundary | Owner | Items (process:operation) |
 |---|---|---|---|

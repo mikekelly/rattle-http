@@ -353,3 +353,24 @@ fixed (failure origin, the enrollment timeout, D-T9); C12–C14 and C16 substant
 L6 and L9 resolved by accurate qualification; L13 partly fixed. No sampled claim relies solely on
 `prove!`. **Disposition:** CR-10 (WORKSTREAMS.md): C3, C6 and the versioning remain. **Not
 re-reviewed.**
+
+## Final check (`astra-final-check`): Astra 6.3 (high), final consistency check of the CR-10 round
+
+**What was reviewed.** Clean checkouts in `/home/ubuntu/code/verify-final2/`: rattle-cat
+`db9e3e3`, rattle-http `73887f8`, rattle-tls `c7d6e09`, rattle-pki `f257f54`, rattle-jose
+`aa11b0d`, rattle-http1 `8a6b907`, rattle-sha2 `sha256` `917a2f2`; and the gate archive at
+`db9e3e3` (schema v3 evidence, manifest, build log, report). Read-only. **The run:**
+`/home/ubuntu/code/rattle/logs/astra-final-check/` (`question.md`, `events.jsonl`, `verdict.md`,
+`gate-archive/`), finished at about 00:06 UTC on 21 December.
+
+**Verdict:** **"Does not conform"**, with C3, C6 and the versioning each **"Partly"**. C3: both
+positive log-entry implications are established and signer credit requires a successful
+production, but INTERFACES.md I5 and THEOREM.md still claimed universal proved success
+observations. C6: the clock, rendering, refusal and policy qualifications are substantially
+corrected, but R-POLICY was missing from rattle-cat's claims, matrix, emitter and archived claims,
+schema v3 could not express it, and rattle-cat README:93 overstated `quiet`. Versioning: the v3
+bump and change record are present, and the archived passes correctly record PROFILE 6 at
+`3631242`, but a fresh gate would fail validation, because `run.py` reads 7 while schema v3
+required exactly 6. The should-fixes (I-L, `ClientTls`, the enrollment timeout, D-T9) are
+corrected; no dispatcher postcondition was weakened. **Disposition:** CR-11 (WORKSTREAMS.md),
+the last consistency round before publication. **Not re-reviewed.**
