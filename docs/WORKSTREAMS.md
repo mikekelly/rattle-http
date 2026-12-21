@@ -34,9 +34,15 @@ integration passes are credible, and all 28 claims in each case match the publis
 4. **Evidence schema v3 (blocker 3).** CR-9 changed required fields while keeping version 2, so
    F renames the changed schema v3. INTERFACES.md I5, the exit gate below and CONVENTIONS.md
    ("any change to I5's required fields bumps `schema_version`") say so.
-5. **PROFILE.md D-T9 (C11, C15).** It said that the injected loss omits `close_notify`, but the
-   implementation sends it and the archive records both closure flags true. The wording follows
-   F's exact description of the injected-loss closure, applied when it arrives.
+5. **PROFILE.md revision 7, D-T9 (C11, C15).** D-T9 said that the injected loss omits
+   `close_notify`, but the implementation sends it (rattle-cat `app/https/src/conn.rs`,
+   `close_without_response`). Corrected from F's description: after A's commit `ca` drops the
+   finalize response, so no response bytes are written; the CA sends its own `close_notify`;
+   the client reads it without a response, ends the exchange and sends its own. The connection
+   closes in order with the response missing, as the archive records (server ending
+   `injected_loss`, client `orderly`, `close_notify` sent and received both true on each side).
+   D-T9 still covers driver timeouts and a broken adapter as unclean ends. The launcher reads
+   PROFILE's revision from PROFILE.md; the gate is rerun after publication's pin conversion.
 
 **Rulings sent to the leads:**
 
@@ -44,12 +50,16 @@ integration passes are credible, and all 28 claims in each case match the publis
   - **C3 (blocker 1).** Prove the positive, operation-specific success implications against
     the relevant results or log entries, HTTP delivery and response completion included, and
     credit `ca:signer` from a successful execution, not from `Invoked`. Otherwise narrow the
-    HTTPS items with honest labels. Correct `docs/HANDOFF.md:134` until then.
+    HTTPS items with honest labels. Correct `docs/HANDOFF.md:134` until then. **F's choices:**
+    (a) the dispatcher's success clauses are proved; (b) the signer is credited only from `ok`
+    production records; (c) six HTTPS and socket items are narrowed to
+    `crossed_by: tested_adapter`, with their proof Open.
   - **C6 (blocker 2).** Finish the narrowing: README:90's clock-sample and rendering language
     (`Clock::now` has no call-history contract; `cert_der` proves a lookup relation, and
     rendering is tested), and PROOFS.md:209–211's policy pin; R-POLICY as above.
-  - **Versioning (blocker 3).** The changed schema becomes v3, the launcher records PROFILE
-    revision 6 (it hard-codes 5), and a matching gate archive is kept.
+  - **Versioning (blocker 3).** The changed schema becomes v3, the launcher reads PROFILE's
+    revision from PROFILE.md (it hard-coded 5; PROFILE is now revision 7), and a matching gate
+    archive is kept.
   - **Small should-fixes (C11, C15).** Export the failure origin explicitly instead of
     inferring it from alert numbers; set `timed_out` on the enrollment timeout; the exact
     injected-loss closure description for D-T9 (ruling 5).

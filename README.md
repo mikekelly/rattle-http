@@ -23,7 +23,7 @@ is a private local draft and has not been pushed.
 
 | Document | What it freezes |
 |---|---|
-| [docs/PROFILE.md](docs/PROFILE.md) | The one phase-1 profile (revision 6): TLS 1.3 (0x1302, 0x11EC, 0x0905/0x0906), ACME, JOSE, PKI, HTTP/1.1, size limits checked against measured worst cases, pinned specifications, the 27 deviations, and what phase 2 gets |
+| [docs/PROFILE.md](docs/PROFILE.md) | The one phase-1 profile (revision 7): TLS 1.3 (0x1302, 0x11EC, 0x0905/0x0906), ACME, JOSE, PKI, HTTP/1.1, size limits checked against measured worst cases, pinned specifications, the 27 deviations, and what phase 2 gets |
 | [docs/INTERFACES.md](docs/INTERFACES.md) | I0 shared types; I1 signing and verification through a runtime `CryptoLog`, with the three obligations at each crypto boundary; I2 PKI (`ValidatedPeer`); I3 sans-IO engines; I4 ACME model, the five issuance counters and history invariants H1–H12; I5 evidence (schema v3 since CR-10) |
 | [docs/THEOREM.md](docs/THEOREM.md) | The stage-5 composition theorems (safety) and conditional progress, their owned implications with their status at the final pins, the boundary items with per-scenario coverage, and the assumption ledger, including the open implementation refinements (CR-9) |
 | [docs/ACME.md](docs/ACME.md) | Retry and refusal semantics, failure injection points, and newOrder's non-idempotence |
@@ -79,7 +79,7 @@ repository's own README and `docs/REVIEWS.md` hold its claims table and review r
 | CR-7 | 19:51 | C-CR1–C-CR4, including deviation D-J1 |
 | CR-8 | 20:55 | F-CR6 (schema v2), F-CR7, F-CR8 and F-CR9 in part |
 | CR-9 | 22:50 | The final reviews' dispositions: I-5 and I-6 tested only; R-TLS-HIST and R-APP; T5-lost's prefix safety; I-9; I2 and I4 as built; ACME.md; PROFILE revision 6 |
-| CR-10 | 23:41 | The re-review's remaining findings: C3, C6 (with R-POLICY), schema v3 and PROFILE revision 6 in the evidence, small should-fixes, L13 in rattle-tls |
+| CR-10 | 23:41 | The re-review's remaining findings: C3, C6 (with R-POLICY), schema v3 and the PROFILE revision in the evidence, PROFILE revision 7 (D-T9's injected loss), small should-fixes, L13 in rattle-tls |
 
 ## Tools
 
