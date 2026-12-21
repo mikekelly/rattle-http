@@ -1,36 +1,42 @@
 #!/usr/bin/env bash
-# slice-lock SLICE -- COMMAND [ARGS...]
+# slice-lock CPUS -- COMMAND [ARGS...]
 #
-# Run COMMAND on one 8-core slice of the shared host, at the lowest priority, holding an
-# exclusive lock on that slice so that two heavy builds never share it (CONVENTIONS.md, "Host
-# rules"). SLICE is 8-15, 16-23 or 24-31; cores 0-7 stay free for CI. Waits for the slice
-# (at most SLICE_LOCK_WAIT seconds, default 3600) and, once it holds the slice, refuses to start
-# with less than 30 GB free under /home. Bazel's --jobs=8 comes from each repository's
-# user.bazelrc. A Bazel server keeps the affinity of the client that started it: run
-# `bazel shutdown` before moving a worktree to another slice.
+# An optional helper for machines that run several heavy builds at once. Runs COMMAND pinned to
+# the CPUs in CPUS (any `taskset` CPU list, such as 0-3 or 0,2,4-6) at the lowest priority,
+# holding an exclusive lock named after that list, so that two commands given the same list
+# never run together. Waits for the lock (at most SLICE_LOCK_WAIT seconds, default 3600) and,
+# once it holds it, refuses to start with less than SLICE_LOCK_MIN_FREE_GB (default 30; 0 turns
+# the check off) free on the file system that holds $HOME. COMMAND sees the list as RATTLE_SLICE.
+#
+# A Bazel server keeps the CPU affinity of the client that started it: run `bazel shutdown`
+# before using a workspace with a different list.
 #
 # COMMAND runs as a child with the lock's descriptor closed, so a daemon it starts (a Bazel
-# server) never inherits the lock and holds the slice after COMMAND ends (F-CR4). The lock is
-# released when COMMAND exits; slice-lock exits with COMMAND's status.
+# server) never inherits the lock and holds it after COMMAND ends (F-CR4). The lock is released
+# when COMMAND exits; slice-lock exits with COMMAND's status.
 set -euo pipefail
-slice="${1:-}"; shift || true
-case "$slice" in 8-15|16-23|24-31) ;; *) echo "usage: slice-lock {8-15|16-23|24-31} -- command..." >&2; exit 2;; esac
+cpus="${1:-}"; shift || true
+if ! [[ "$cpus" =~ ^[0-9]+(-[0-9]+(:[0-9]+)?)?(,[0-9]+(-[0-9]+(:[0-9]+)?)?)*$ ]]; then
+  echo "usage: slice-lock CPUS -- command...   (CPUS is a taskset CPU list, such as 0-3)" >&2
+  exit 2
+fi
 [ "${1:-}" = "--" ] && shift
 [ "$#" -gt 0 ] || { echo "slice-lock: no command" >&2; exit 2; }
 dir="${XDG_CACHE_HOME:-$HOME/.cache}/rattle-http"
 mkdir -p "$dir"
-exec 9>"$dir/slice-$slice.lock"
+exec 9>"$dir/slice-$cpus.lock"
 if ! flock -w "${SLICE_LOCK_WAIT:-3600}" 9; then
-  echo "slice-lock: slice $slice still busy after ${SLICE_LOCK_WAIT:-3600}s" >&2
+  echo "slice-lock: CPUs $cpus still busy after ${SLICE_LOCK_WAIT:-3600}s" >&2
   exit 4
 fi
 # Checked after locking, so that a wait cannot outlive the check. Rounded down.
-free_gb=$(( $(df -B1 --output=avail /home | tail -1 | tr -dc '0-9') / 1000000000 ))
-if [ "$free_gb" -lt 30 ]; then
-  echo "slice-lock: only ${free_gb} GB free under /home (need 30); expunge a finished output base first" >&2
+min_gb="${SLICE_LOCK_MIN_FREE_GB:-30}"
+free_gb=$(( $(df -B1 --output=avail "$HOME" | tail -1 | tr -dc '0-9') / 1000000000 ))
+if [ "$free_gb" -lt "$min_gb" ]; then
+  echo "slice-lock: only ${free_gb} GB free (need $min_gb); remove a finished Bazel output base first" >&2
   exit 3
 fi
-export RATTLE_SLICE="$slice"
+export RATTLE_SLICE="$cpus"
 rc=0
-nice -n 19 taskset -c "$slice" "$@" 9>&- || rc=$?
+nice -n 19 taskset -c "$cpus" "$@" 9>&- || rc=$?
 exit "$rc"
