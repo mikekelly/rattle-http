@@ -69,3 +69,4 @@ repository's own README and `docs/REVIEWS.md` hold its claims table and review r
 | CR-9 | 22:50 | The final reviews' dispositions: I-5 and I-6 tested only; R-TLS-HIST and R-APP; T5-lost's prefix safety; I-9; I2 and I4 as built; ACME.md; PROFILE revision 6 |
 | CR-10 | 23:41 | The re-review's remaining findings: C3, C6 (with R-POLICY), schema v3 and the PROFILE revision in the evidence, PROFILE revision 7 (D-T9's injected loss), small should-fixes, L13 in rattle-tls |
 | CR-11 | 00:07 (21 Dec) | The final check: success observations split into proved and tested only; R-POLICY propagated; `quiet` narrowed; schema v3 amended before release; one final gate |
+| CR-12 | 21 Dec 2026 | THEOREM.md's H-SHA256: rattle-sha2 proves one-shot SHA-256 against its twin for inputs of at most 2^61 − 1 bytes; the twin is reviewed against FIPS 180-4 |

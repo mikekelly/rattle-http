@@ -10,6 +10,27 @@ CONVENTIONS.
 
 Newest first. Each entry names the document, the section, and the workstreams that must act.
 
+**CR-12 (21 Dec 2026): H-SHA256 after rattle-sha2's SHA-256 proof.** THEOREM.md's assumption
+ledger still gave H-SHA256's source as "Whatever C's rattle-sha2 extension proves. Tested until
+then." C's extension is proved and published: rattle-sha2's `main` has one-shot SHA-256 since
+`917a2f2`, the commit that rattle-cat and rattle-jose pin, and rattle-sha2 `docs/CLAIMS.md` states
+what is proved. CR-7 and C-R2 had already noted that H-SHA256 could be promoted for the bounded
+one-shot contract.
+
+**Ruling on the frozen documents** (applied in this round):
+
+1. **(a) THEOREM.md, "Assumption ledger", "Functional hypotheses", H-SHA256's source.** It now
+   states what rattle-sha2 proves and what it does not. Proved: `sha2::sha256` computes the
+   twin's SHA-256 (`fips180/specs/Sha256.antt`) for every input of at most 2^61 − 1 bytes, a
+   precondition that each caller proves; `sha2` is total. Not proved: that the twin is FIPS
+   180-4's SHA-256. That agreement is **Reviewed** (line by line, and in C-R2), and the twin's 9
+   known answers are proved by evaluation. Streaming SHA-256, HMAC-SHA-256 and SHA-224 are not
+   ported. The row's statement and every other row are unchanged.
+
+**Workstreams affected.** None must change code: C and F already call the proved `sha2::sha256`.
+C and F acknowledge the change in their `docs/REVIEWS.md` (rattle-jose's thumbprints; rattle-cat's
+SHA-256 fingerprints, which its claims give as "Proved, given H-SHA256").
+
 **CR-11 (21 Dec, 00:07 UTC): the final consistency check.** Astra's final check (REVIEWS.md,
 `astra-final-check`; clean checkouts, rattle-cat `db9e3e3`, rattle-http
 `73887f8`) found **"Does not conform"**, with C3, C6 and the versioning each **"Partly"**. This

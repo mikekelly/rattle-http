@@ -1,7 +1,9 @@
 # The stage-5 composition theorem
 
-**Frozen by Wave 0, 20 December 2026, revision 3; change rulings CR-1, CR-3, CR-9, CR-10 and
-CR-11 applied.** CR-11 splits the boundary items' success observations into proved and tested
+**Frozen by Wave 0, 20 December 2026, revision 3; change rulings CR-1, CR-3, CR-9, CR-10, CR-11
+and CR-12 applied.** CR-12 (21 December 2026) restates H-SHA256's source in the assumption ledger:
+rattle-sha2 proves one-shot SHA-256 against its twin for inputs of at most 2^61 − 1 bytes, and the
+twin is reviewed, not proved, against FIPS 180-4. CR-11 splits the boundary items' success observations into proved and tested
 only. CR-9 (WORKSTREAMS.md) followed Astra's final reviews (REVIEWS.md,
 `astra-final-2026-12-20`). It gives each implication a status at the final pins, with I-5 and
 I-6 tested only. It names the open implementation refinements R-TLS-HIST and R-APP, on which
@@ -261,7 +263,7 @@ return. They are tested only, per the published READMEs.
 | H-MLDSA-SIGN | When `sign_from_seed` returns `Ok`, it has written ML-DSA.Sign(sk(seed), M, ctx = ε) with randomness `rnd` (Algorithm 2). Termination is not proved. | same |
 | H-MLDSA-KEYGEN | `generate_key_pair(seed)` is ML-DSA.KeyGen_internal(seed). Termination is not proved. | same |
 | H-MLKEM | ML-KEM-768 KeyGen, Encaps and Decaps as wholes, and the hybrid's forwarding of them (`rattle-x25519mlkem768/README.md`). Termination is not proved. | rattle-mlkem and rattle-x25519mlkem768 READMEs |
-| H-SHA256 | SHA-256 (JWK thumbprints and evidence fingerprints; SKIs use SHA-384) | Whatever C's rattle-sha2 extension proves. Tested until then. |
+| H-SHA256 | SHA-256 (JWK thumbprints and evidence fingerprints; SKIs use SHA-384) | rattle-sha2 `docs/CLAIMS.md`, on `main` since `917a2f2` (CR-12). **Proved:** one-shot `sha2::sha256` computes the twin's SHA-256 (`fips180/specs/Sha256.antt`) for every input of at most 2^61 − 1 bytes, a precondition each caller proves; `sha2` is total. **Not proved:** that the twin is FIPS 180-4's SHA-256, which is **Reviewed** (line by line, and in C-R2), with 9 known answers proved by evaluation. Streaming SHA-256, HMAC-SHA-256 and SHA-224 are not ported. |
 | H-AESGCM, H-HKDF | AES-256-GCM and the HKDF-SHA-384 schedule | D1's targets are proved. Each is tested until its claims table says otherwise. |
 | (none) | SHA-384, HMAC-SHA-384, X25519 and SHA-3 | Proved in their repositories |
 
