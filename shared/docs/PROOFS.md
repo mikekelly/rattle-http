@@ -35,14 +35,15 @@ no `prove!`.
 ## Planted bugs
 
 `tests/mutations.py N` applies bug N as exact patches. Revision `e8a4c65` (branch `shared-r1`, rebased unchanged in `shared/` from `189eaac`)
-was measured in a disposable worktree, `/home/ubuntu/code/rattle-http-shared-w`, with its own
+was measured in a disposable worktree, here `../rattle-http-shared-w`, with its own
 output base (removed afterwards):
 
 ```sh
-git -C ~/code/rattle-http worktree add -b shared-r1 /home/ubuntu/code/rattle-http-shared-w HEAD
-cd /home/ubuntu/code/rattle-http-shared-w/shared && cp ~/code/rattle-http/shared/user.bazelrc .
+# from the rattle-http checkout
+git worktree add -b shared-r1 ../rattle-http-shared-w HEAD
+cd ../rattle-http-shared-w/shared      # copy user.bazelrc here too, if you use one
 python3 -I tests/mutations.py N
-../tools/slice-lock 8-15 -- bazel build //rattle_http_shared //consumer:shared_demo //cli:demo
+bazel build //rattle_http_shared //consumer:shared_demo //cli:demo
 git checkout -- . && git status --short        # clean between plants; a plant is never committed
 # afterwards: bazel clean --expunge; git worktree remove; git branch -D
 ```

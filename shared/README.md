@@ -6,7 +6,8 @@ which every ML-DSA signing, verification and key generation of the programme goe
 holds the **I1 demonstrator**: a consumer crate outside the shared crate (`consumer/`,
 `shared_demo`) and the proved driver `cli/demo` that links both.
 
-Local, unpublished, not pushed. MIT ([LICENSE](LICENSE)); see [NOTICE](NOTICE).
+It is part of [rattle-http](../README.md), the hub of the rattle-cat programme. MIT
+([LICENSE](LICENSE)); see [NOTICE](NOTICE).
 
 ## Layout
 
@@ -25,14 +26,20 @@ Local, unpublished, not pushed. MIT ([LICENSE](LICENSE)); see [NOTICE](NOTICE).
 
 ## Reproducing
 
+You need a checkout of [Rattle](https://github.com/anthropics/rattle) at
+`3237c1496bb7566637d2bacf51c67d8c984d4e56` next to the rattle-http checkout, with its compiler
+built (`MODULE.bazel` uses `../../rattle/rattle`). Bazel fetches the other dependencies from their
+pinned GitHub commits. Run from this directory:
+
 ```sh
 sha256sum ../../rattle/rattle/build/rattle   # f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0
-../tools/slice-lock 8-15 -- bazel build //rattle_http_shared //consumer:shared_demo //cli:demo
+bazel build //rattle_http_shared //consumer:shared_demo //cli:demo
 for t in vectors capacity protocol operations purposes dns; do python3 -I tests/$t.py; done
 ```
 
-`user.bazelrc` (untracked) holds the two lines of CONVENTIONS.md. Plant bugs only in a disposable
-worktree (`tests/mutations.py`, `docs/PROOFS.md`).
+An optional, untracked `user.bazelrc` holds machine settings (the two lines of CONVENTIONS.md),
+and a build may be run under the optional CPU lock `../tools/slice-lock CPUS -- bazel …`. Plant
+bugs only in a disposable worktree (`tests/mutations.py`, `docs/PROOFS.md`).
 
 **Last result (20 December 2026, revision `e8a4c65` and its documentation).** Rattle `3237c149`, compiler SHA-256 `f33002fb…47e0`;
 `rattle_mldsa` `f36032f3`, `rattle_sha3` `74185faa`. The build exits 0; `bazel-bin/cli/demo`

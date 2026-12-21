@@ -24,7 +24,7 @@ included; `tests/dns.py` compares the proved implementation with an independent 
 known answers.
 
 **Reviewers.** The author (F's implementer), 20 December 2026, at `406fc52`; and Astra's F-I1-GATE
-conformance review of `edd4e79` (`/home/ubuntu/code/rattle/logs/astra-shared-review/verdict.md`,
+conformance review of `edd4e79` (run log `astra-shared-review`, `verdict.md`
 §5: "Conforms exactly").
 
 ## `specs/Msg.antt` against INTERFACES.md I1's table

@@ -2,12 +2,16 @@
 
 Independent reviews of the Wave 0 package, and what was done about each finding.
 
+A *run log* named below (`astra-…`) is one review's question, event stream and verdict
+(`question.md`, `events.jsonl`, `verdict.md`). The run logs are not published; each verdict's
+substance and its dispositions are recorded here.
+
 ## W0-R1: Astra 6.3 (high), design and conformance review of the Wave 0 package
 
 **What was reviewed.** `rattle-http@72f6020` and `rattle-cat@60ed106`, with both working trees
 clean.
 
-**The run.** The question, events and verdict are in `/home/ubuntu/code/rattle/logs/astra-w0/`
+**The run.** The question, events and verdict are in run log `astra-w0`
 (`question.md`, `events.jsonl`, `verdict.md`). The command was the read-only `codex exec`
 command in CONVENTIONS.md. Astra made no changes and ran no builds. It did run seven read-only,
 in-memory checks against the acceptance code.
@@ -59,7 +63,7 @@ below.
 | 21 | Size table mixes samples and maxima | **Fixed.** The columns now separate limit, generated maximum and measured example. The corrected figures are a Certificate body of 14,473 and a maximum list of 16,394. The JWS payload limit is lowered to 12,288 decoded, which is consistent with the 16,384-byte JSON string limit. The measurement is labelled conservative, with 20-octet serials. The missing bounds are added: reassembly, pending output, adapter buffers, status line, JSON arrays and nodes, PEM, resource counts, the log, and evidence. |
 | 22 | The schema cannot guarantee secret exclusion | **Fixed where possible.** Numbers are bounded, diagnostics are redacted, and no seed is recorded in live runs. The emitter's contract is extended to every observation record, with serialization as the reviewed and tested bridge. The fingerprint-field limitation is stated. Kept as v1, revised before any consumer existed, instead of introducing v2. |
 | 23 | Licence model | **Fixed.** MANIFEST.md now has a mixed-licence model with Apache §4 obligations, and the HACL*/libcrux entry. NIST and IETF are treated per document. D1's reference copy of `simd/aes.rs` is distinguished from a port. The `AND MIT` is attributed to JSON and not HTTP. The base64 dependencies are listed. |
-| 24 | Schedule and resources | **Fixed.** B uses SHA-384 SKIs (RFC 7093), so it no longer depends on C. A uses local abstract types, not shared stubs. Slices are handed over at milestones. F's stage-3 milestone is explicit. The budget is four output bases programme-wide. `slice-lock` rechecks free space after locking, and the Bazel server's affinity is documented. The launcher defaults to slice 8-15. |
+| 24 | Schedule and resources | **Fixed.** B uses SHA-384 SKIs (RFC 7093), so it no longer depends on C. A uses local abstract types, not shared stubs. Slices are handed over at milestones. F's stage-3 milestone is explicit. The budget is four output bases programme-wide. `slice-lock` rechecks free space after locking, and the Bazel server's affinity is documented. The launcher defaults to one CPU set. |
 | 25 | W0-1 inconsistent with D1's plan | **Fixed by notice W0-2** in WORKSTREAMS.md: exactly 2^24 seals with the last reserved by D2, KeyUpdate cut from D2, the twin crate names, and the mandatory plants |
 
 ### Minor
@@ -76,8 +80,8 @@ These are carried to the orchestrator's report.
 
 - **Decided in revision 2, under the architect role:** decisions 1–4 and 6–10 (I1 architecture
   and gate, the scope of T5, five counters, safety against progress, the TLS fixes, the evidence
-  trust boundary, scenario coverage, ownership of codecs and PKI, and the host budget).
-- **Still needs Mike:**
+  trust boundary, scenario coverage, ownership of codecs and PKI, and the build-resource budget).
+- **Still needs the maintainer:**
   - decision 5, the ACME subset: whether the orders list and challenge polling are omissions or
     implemented;
   - decision 11, approval of mixed-licence distribution.
@@ -93,7 +97,7 @@ remained.
 **What was reviewed.** `rattle-http@82977dc` and `rattle-cat@60d9251`.
 
 **The run.** The question, events and verdict are in
-`/home/ubuntu/code/rattle/logs/astra-w0-r2/`. The run was read-only, with no builds and no tests
+run log `astra-w0-r2`. The run was read-only, with no builds and no tests
 executed.
 
 **Verdict:** "Conditional release of Wave 1." Release the limited Wave 1: A's abstract twin and
@@ -131,7 +135,7 @@ regression tests before the integration gate can count.
 | S5: external checks | **F obligation (W0-3)**: the version check, negotiated-parameter checks, fingerprint correlation and the recipe |
 | S6: launcher and slice | **Done now.** The launcher inherits `RATTLE_SLICE` and reports `not_run_under_slice_lock`, and the gate command runs through `slice-lock` |
 | Minor items | **Fixed:** SKI removed from H-SHA256, serials at most 8 octets, the request-target limit separated from the request line, H1–H12 used consistently, the gate command includes `--require-integration`, the mutation wording is log-based, and the manifest admission wording fits the mixed-licence model |
-| Deferred to plan (13, 16, 17, 18, 20) | **Accepted by Astra.** For 16 and 17 it set conditions, now met in W0-3: the signer events, the reserved identity and the denial premises are frozen. The ACME resource surface still needs Mike's subset decision before A and F freeze their shared types. |
+| Deferred to plan (13, 16, 17, 18, 20) | **Accepted by Astra.** For 16 and 17 it set conditions, now met in W0-3: the signer events, the reserved identity and the denial premises are frozen. The ACME resource surface still needs the maintainer's subset decision before A and F freeze their shared types. |
 
 **Not re-reviewed.** Revision 3 has not had a third Astra pass. The final programme review
 covers it, and so do A's and F's plan reviews, which take W0-3 as a binding input.
@@ -139,7 +143,7 @@ covers it, and so do A's and F's plan reviews, which take W0-3 as a binding inpu
 ## B-R1: Astra 6.3 (high), plan review of rattle-pki (workstream B)
 
 **What was reviewed.** `rattle-pki@d97e058`, `docs/PLAN.md` revision 1, against this
-repository at `8c65fc0`. **The run:** `/home/ubuntu/code/rattle/logs/astra-pki-plan/`
+repository at `8c65fc0`. **The run:** run log `astra-pki-plan`
 (`question.md`, `events.jsonl`, `verdict.md`), read-only `codex exec` per CONVENTIONS.md.
 
 **Verdict:** "Revise before code": the encoder design substantially correct, decode-by-re-encoding
@@ -160,7 +164,7 @@ it.
 ## E-R1: Astra 6.3 (high), plan review of rattle-http1 (workstream E)
 
 **What was reviewed.** `rattle-http1@9eef202`, `docs/PLAN.md` revision 1, against this
-repository at `680b107`. **The run:** `/home/ubuntu/code/rattle/logs/astra-http1-plan/`
+repository at `680b107`. **The run:** run log `astra-http1-plan`
 (`question.md`, `events.jsonl`, `verdict.md`), read-only `codex exec` per CONVENTIONS.md.
 
 **Verdict:** "Revise": the architecture and the zero-consumption strategy approved; blocking
@@ -183,8 +187,8 @@ pass; the conformance review at hand-off covers it.
 **What was reviewed.** A-R1: `rattle-cat@9efd9e9`, `docs/PLAN.md` revision 1 with A's complete
 transition table, against this repository after F-I1-GATE. A-R2: `rattle-cat@cc60c75`, revision 2
 together with the twin, the laws, the Rattle model and the driver built against it, against this
-repository at `d653070`. **The runs:** `/home/ubuntu/code/rattle/logs/astra-cat-plan/` and
-`/home/ubuntu/code/rattle/logs/astra-cat-plan-r2/` (`question.md`, `events.jsonl`, `verdict.md`),
+repository at `d653070`. **The runs:** run log `astra-cat-plan` and
+run log `astra-cat-plan-r2` (`question.md`, `events.jsonl`, `verdict.md`),
 read-only `codex exec` per CONVENTIONS.md.
 
 **Verdicts.** A-R1: "Revise first" (the design, the signer separation, the immutable policy
@@ -204,7 +208,7 @@ do not expire), A-CR3 (the orders list is implemented), and A's acknowledgement 
 B-CR5 and B-CR6, in WORKSTREAMS.md. **Not re-reviewed:** revision 3 has had no third Astra pass;
 A0 is not yet released, and A-CR1 needs the orchestrator.
 
-**A-R3 (17:51–17:55 UTC, `/home/ubuntu/code/rattle/logs/astra-cat-plan-r3/`), on `rattle-cat@7ee3dee`:
+**A-R3 (17:51–17:55 UTC, run log `astra-cat-plan-r3`), on `rattle-cat@7ee3dee`:
 "A0 not released"**, with narrower blockers: the plan's table lagged twin revision 3, two
 implementation plants did not exercise their behaviour, the injection matrix was incomplete, and
 some contracts overstated what is frozen. A-R2's counter, effect, law and refinement-domain
@@ -215,19 +219,19 @@ denial-generated signing effect was found. Disposition: rattle-cat `docs/PLAN.md
 ## F-R1: Astra 6.3 (high), conformance review of `shared/` (the I1 crate)
 
 **What was reviewed.** `rattle-http@edd4e79` (shared code as at `406fc52`). **The run:**
-`/home/ubuntu/code/rattle/logs/astra-shared-review/`, read-only. **Verdict:** "conforms with
+run log `astra-shared-review`, read-only. **Verdict:** "conforms with
 changes": the wrappers are sound against I1 and H-WRAP-* hold as written; unconditional sign-off on
 F-I1-GATE withheld for three evidence gaps (B1–B3). **Disposition:** all findings fixed at
 `fbe939b`, rebuilt and retested by the A/F lead (WORKSTREAMS.md F-I1-GATE); S5 filed as F-CR5.
 
-**A-R4 (18:09–18:15 UTC, `/home/ubuntu/code/rattle/logs/astra-cat-plan-r4/`), on `rattle-cat@a84091f`:
+**A-R4 (18:09–18:15 UTC, run log `astra-cat-plan-r4`), on `rattle-cat@a84091f`:
 "A0 not released"**, on one material condition: the injection matrix requires nonce invalidation
 for `before_authenticate`, where the frozen behaviour leaves the nonce usable. Astra would release
 A0 after a short corrective revision of three items (authentication columns and delivery-loss
 witnesses; §R/vocabulary synchronization including a problem+json 415; current claims and approval
-records). Recorded in rattle-cat `docs/REVIEWS.md` "A-R4"; no further round was started this session.
+records). Recorded in rattle-cat `docs/REVIEWS.md` "A-R4"; no further round was started at that point.
 
-**A-R5 (18:19–18:21 UTC, `/home/ubuntu/code/rattle/logs/astra-cat-plan-r5/`), on `rattle-cat@00efd36`,
+**A-R5 (18:19–18:21 UTC, run log `astra-cat-plan-r5`), on `rattle-cat@00efd36`,
 scoped to A-R4's release conditions and the orphan-order fix: "A0 released with conditions".** The
 three focused conditions were applied in rattle-cat `0b5125c` (wording and residual claims) and
 `fda4642` (order policy agrees with finalize; orphan records carry no effects). **A0 released**
@@ -237,7 +241,7 @@ three focused conditions were applied in rattle-cat `0b5125c` (wording and resid
 
 **What was reviewed.** `rattle-http1@f9e240f` against PROFILE revision 5, INTERFACES I3 with
 CR-1, WORKSTREAMS E, CONVENTIONS and THEOREM I-2. **The run:**
-`/home/ubuntu/code/rattle/logs/astra-http1-conformance/`, read-only `codex exec`.
+run log `astra-http1-conformance`, read-only `codex exec`.
 
 **Verdict:** "Not conformant for phase-1 sign-off at `f9e240f`": four blocking items, with the core
 framing, ownership strategy, suffix preservation and Input partition results "sound on review".
@@ -255,7 +259,7 @@ recorded in rattle-http1 `docs/REVIEWS.md`.
 ## C-R1: Astra 6.3 (high), plan review of rattle-jose (workstream C)
 
 **What was reviewed.** `rattle-jose@7673a04`, `docs/PLAN.md` revision 1, against this
-repository at `6b82fbb`. **The run:** `/home/ubuntu/code/rattle/logs/astra-jose-plan/`
+repository at `6b82fbb`. **The run:** run log `astra-jose-plan`
 (`question.md`, `events.jsonl`, `verdict.md`), read-only `codex exec` per CONVENTIONS.md.
 
 **Verdict:** "Revise": the core design sound (original signing input, AKP, canonical base64,
@@ -275,7 +279,7 @@ second Astra pass; the conformance review at hand-off covers it.
 
 **What was reviewed.** A clean snapshot of `rattle-jose@6edd051` and rattle-sha2 branch
 `sha256@bdeba18`, against this repository at `8d2d303`. **The run:**
-`/home/ubuntu/code/rattle/logs/astra-jose-conformance/`, read-only per CONVENTIONS.md.
+run log `astra-jose-conformance`, read-only per CONVENTIONS.md.
 
 **Verdict:** "Does not conform" at `6edd051`: three blocking gaps — the nonce lemmas and the JWS
 planted bugs were claimed but not yet committed at that revision (both since landed), and R4's
@@ -290,7 +294,7 @@ rattle-jose; finding 3 proposed as **C-CR4** and finding 10 as **C-CR3 / D-J1** 
 ## C-R3: Astra 6.3 (high), narrow re-review of rattle-jose (workstream C), run by the orchestrator
 
 **What was reviewed.** rattle-jose `cae79a7`, rattle-sha2 `sha256` `cd39a31`, scoped to C-R2's
-blockers and fixes; logs in `/home/ubuntu/code/rattle/logs/astra-jose-conformance-r3/`.
+blockers and fixes; logs in run log `astra-jose-conformance-r3`.
 **Verdict:** "Conforms with changes". The one blocking change (a mandatory M3 plant that reaches
 acceptance with both `jwk` and `kid`) is made as **M3b**, measured in a disposable worktree:
 refused by the proof (`key_ref` goal `returns`) and by `tests/jws.py` (4 failures). The
@@ -301,8 +305,8 @@ driver is unchanged (josecli `abaf3354…`).
 
 ## Final reviews (`astra-final-2026-12-20`): Astra 6.3 (high), final programme conformance reviews of the composition and the libraries
 
-**What was reviewed.** Clean checkouts at the gate's pinned revisions, in
-`/home/ubuntu/code/verify-final/`: rattle-http `a4a8f03` (the frozen documents with CR-1–CR-8,
+**What was reviewed.** Clean checkouts at the gate's pinned revisions:
+rattle-http `a4a8f03` (the frozen documents with CR-1–CR-8,
 and `shared/`), rattle-cat `d4e4335`, rattle-pki `ef67e27`, rattle-jose `804f7a6`, rattle-sha2
 `sha256` `cd39a31`, rattle-tls `52af737`, rattle-http1 `1216dc8`, and Rattle's threat model at
 `3237c1496`. The composition review also read the phase-1 gate's report and observation files.
@@ -310,8 +314,8 @@ Both were read-only: no builds, tests or network commands. Both finished at abou
 
 | Review | Scope | The run | Verdict |
 |---|---|---|---|
-| Composition (1 of 2) | T5, T5-deny, T5-lost and their implications against the code; F's integration code; the evidence and the gate | `/home/ubuntu/code/rattle/logs/astra-final-composition/` (`question.md`, `events.jsonl`, `verdict.md`, `runs/`) | **"Does not conform"**: findings 1–6 blocking, 7–16 should fix, 17 a note |
-| Libraries (2 of 2) | each library's claims table; the shared interfaces as amended by CR-1–CR-8; planted bugs; licences, donor records and reproduction | `/home/ubuntu/code/rattle/logs/astra-final-libraries/` (`question.md`, `events.jsonl`, `verdict.md`) | **"Does not conform"**: findings 1–4 blocking, 5–15 should fix, 16 a note |
+| Composition (1 of 2) | T5, T5-deny, T5-lost and their implications against the code; F's integration code; the evidence and the gate | run log `astra-final-composition` (`question.md`, `events.jsonl`, `verdict.md`, `runs/`) | **"Does not conform"**: findings 1–6 blocking, 7–16 should fix, 17 a note |
+| Libraries (2 of 2) | each library's claims table; the shared interfaces as amended by CR-1–CR-8; planted bugs; licences, donor records and reproduction | run log `astra-final-libraries` (`question.md`, `events.jsonl`, `verdict.md`) | **"Does not conform"**: findings 1–4 blocking, 5–15 should fix, 16 a note |
 
 **What they confirm.** The three gate runs are credible integration successes. I-3 is supported,
 and I-1, I-2, I-4, I-7 and the composed RETRY are appropriately conservative at tested only. The
@@ -335,12 +339,12 @@ their dispositions in their own `docs/REVIEWS.md`. F's claims cite these reviews
 
 ## Re-review (`astra-final-rereview`): Astra 6.3 (high), re-review of the CR-9 fix round
 
-**What was reviewed.** Clean checkouts in `/home/ubuntu/code/verify-final2/`: rattle-cat
+**What was reviewed.** Clean checkouts: rattle-cat
 `8a3450f` (the gate ran at `080745a`; the later commits are docs and a test-fixture fix),
 rattle-http `6a0c7b5`, rattle-pki `f257f54`, rattle-jose `aa11b0d`, rattle-tls `136dce7`,
 rattle-http1 `8a6b907`, rattle-sha2 `sha256` `917a2f2`, and Rattle; and the gate archive.
 Read-only: no builds, tests or network commands. **The run:**
-`/home/ubuntu/code/rattle/logs/astra-final-rereview/` (`question.md`, `events.jsonl`,
+run log `astra-final-rereview` (`question.md`, `events.jsonl`,
 `verdict.md`, `gate-archive/`), finished at about 23:37 UTC.
 
 **Verdict:** **"Does not conform".** Eight of the ten blocking findings are resolved: C1, C2,
@@ -356,11 +360,11 @@ re-reviewed.**
 
 ## Final check (`astra-final-check`): Astra 6.3 (high), final consistency check of the CR-10 round
 
-**What was reviewed.** Clean checkouts in `/home/ubuntu/code/verify-final2/`: rattle-cat
+**What was reviewed.** Clean checkouts: rattle-cat
 `db9e3e3`, rattle-http `73887f8`, rattle-tls `c7d6e09`, rattle-pki `f257f54`, rattle-jose
 `aa11b0d`, rattle-http1 `8a6b907`, rattle-sha2 `sha256` `917a2f2`; and the gate archive at
 `db9e3e3` (schema v3 evidence, manifest, build log, report). Read-only. **The run:**
-`/home/ubuntu/code/rattle/logs/astra-final-check/` (`question.md`, `events.jsonl`, `verdict.md`,
+run log `astra-final-check` (`question.md`, `events.jsonl`, `verdict.md`,
 `gate-archive/`), finished at about 00:06 UTC on 21 December.
 
 **Verdict:** **"Does not conform"**, with C3, C6 and the versioning each **"Partly"**. C3: both

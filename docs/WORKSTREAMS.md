@@ -11,7 +11,7 @@ CONVENTIONS.
 Newest first. Each entry names the document, the section, and the workstreams that must act.
 
 **CR-11 (21 Dec, 00:07 UTC): the final consistency check.** Astra's final check (REVIEWS.md,
-`astra-final-check`; `/home/ubuntu/code/verify-final2/`, rattle-cat `db9e3e3`, rattle-http
+`astra-final-check`; clean checkouts, rattle-cat `db9e3e3`, rattle-http
 `73887f8`) found **"Does not conform"**, with C3, C6 and the versioning each **"Partly"**. This
 is the last consistency round before publication.
 
@@ -44,8 +44,7 @@ is the last consistency round before publication.
 5. **One final gate (F).** After publication's pin conversion, with its archive retained.
 
 **CR-10 (20 Dec, 23:41 UTC): the re-review's remaining findings.** Astra's re-review of the CR-9
-fix round (REVIEWS.md, `astra-final-rereview`; clean checkouts in
-`/home/ubuntu/code/verify-final2/`, rattle-cat `8a3450f` with the gate at `080745a`) found
+fix round (REVIEWS.md, `astra-final-rereview`; clean checkouts, rattle-cat `8a3450f` with the gate at `080745a`) found
 **"Does not conform"**. Eight of the ten blocking findings are resolved (C1, C2, C4, C5, L1–L4).
 C3 and C6 are partly resolved, and the evidence versioning is a new blocker. The three archived
 integration passes are credible, and all 28 claims in each case match the published matrix.
@@ -241,7 +240,7 @@ the claims, the evidence contract and departures from the frozen profile. Below,
   from CR-6's client-history theorems and these projections, and keeps the rest Open.
 
 **Proposed changes from F (A/F lead), Waves 3–4, awaiting the orchestrator** (rattle-cat
-`docs/PLAN-F.md` revision 2, after Astra's plan review F-R2, `/home/ubuntu/code/rattle/logs/astra-cat-f-plan/`).
+`docs/PLAN-F.md` revision 2, after Astra's plan review F-R2, run log `astra-cat-f-plan`).
 
 - **F-CR7 (INTERFACES.md I3, D2's server constructor; affects D2, F; blocks stage 5 at the second
   connection).** `ServerConfig::new` consumes the `TlsLeafKey` and `Server::new` consumes the
@@ -466,7 +465,7 @@ PROFILE.md revision 5 and THEOREM.md's ledger. No running workstream has to chan
   coarser elsewhere, as a declared deviation. That answers Astra's E-R1 B1 request for owner
   agreement. There are now 25 deviation identifiers; I5 schema v2's `maxItems` of 32 still fits.
   These additions all *narrow* what is accepted or change a status code; none accepts input the
-  standards refuse. They are reported to Mike with the phase-1 results, since his acceptance (20
+  standards refuse. They are reported to the maintainer with the phase-1 results, since the maintainer's acceptance (20
   Dec) covered the earlier set.
 - **B-CR3.** Editorial; serial wording corrected (at most 8 content octets, counting any `00`).
 
@@ -566,7 +565,7 @@ revision 2, §13). None blocks a running workstream.
 15:46 UTC): the I1 demonstrator passes. B, C and D2 may now implement against I1.**
 
 - **What passed.** `rattle-http/shared` at `e8a359b` (crate `rattle_http_shared`, consumer
-  `shared_demo`, proved driver `cli/demo`). `slice-lock 8-15 -- bazel build //rattle_http_shared
+  `shared_demo`, proved driver `cli/demo`). `bazel build //rattle_http_shared
   //consumer:shared_demo //cli:demo` exits 0; compiler `f33002fb…47e0`; pins `rattle_mldsa`
   `f36032f`, `rattle_sha3` `74185fa`; driver SHA-256 `835e3af7…b953`. Tests on that driver:
   255 ML-DSA-65 vectors (Wycheproof and ACVP, empty context) plus changed signatures and
@@ -585,7 +584,7 @@ revision 2, §13). None blocks a running workstream.
   no primitive call, when entropy fails; `LogIds` has no public constructor and is handed out
   once per process (`LogIds::take`); public keys are recorded in entries as bytes; every
   wrapper is `#[partial]` (from rattle-mldsa).
-- **Astra's conformance review (F-R1, 17:35 UTC, `/home/ubuntu/code/rattle/logs/astra-shared-review/`):
+- **Astra's conformance review (F-R1, 17:35 UTC, run log `astra-shared-review`):
   "conforms with changes".** The wrappers are sound against I1: no incorrect primitive argument,
   substituted signature, mismatched seed, or wrong DNS or message constructor; H-WRAP-* hold as
   written (with a wording qualification for signing failure, S5). Astra withholds *unconditional*
@@ -636,9 +635,8 @@ revision 2, §13). None blocks a running workstream.
   happens when entropy fails. Built: `None`, log unchanged, no primitive call. Proposed: record
   that as the frozen behaviour.
 - **F-CR4 (`tools/slice-lock`; affects every lead).** A Bazel server started under `slice-lock`
-  inherits fd 9 and holds the slice lock until `bazel shutdown` (it held 8-15 for about five
-  minutes). Proposed fix: run the command as a child with `9>&-` instead of `exec`, or start
-  the server outside the lock first (`nice -n 19 taskset -c SLICE bazel info`), as F now does.
+  inherits fd 9 and holds the slice lock until `bazel shutdown` (it held the lock for about five minutes). Proposed fix: run the command as a child with `9>&-` instead of `exec`, or start
+  the server outside the lock first (`bazel info` under the same CPU pinning), as F now does.
 - **A-CR1 (INTERFACES.md I4, the `sign_actions` row; affects A, F).** See rattle-cat
   `docs/PLAN.md` §A.3: A counts `sign_actions` from the signer's `Invoked(op)` records, and
   accepted `SignExecuted(op)` inputs separately (`executed_acks ≤ sign_actions`, equal at
@@ -667,7 +665,7 @@ revision 2, §13). None blocks a running workstream.
   refused, A reverts the corresponding row.
 
 **W0-D2-1 (20 Dec, proposed by D in rattle-tls docs/PLAN-D2.md §11; approved by the orchestrator).**
-The TLS deviations fall within the test subset Mike accepted (no HRR, PSK, early data, tickets,
+The TLS deviations fall within the test subset the maintainer accepted (no HRR, PSK, early data, tickets,
 KeyUpdate or client authentication); D-T6, D-T8 and D-T9 are engineering consequences of the
 fixed profile and limits. Applied:
 
@@ -770,7 +768,7 @@ package against `rattle-tls/docs/PLAN.md`. They are **changes**, not confirmatio
    - **OpenSSL.** The OpenSSL client sends no `signature_algorithms_cert`, so the fallback to
      `signature_algorithms` must work.
 
-**W0-1 (20 Dec, Wave 0 freeze): for D, which is running D1 in `~/code/rattle-tls`.** Nothing in
+**W0-1 (20 Dec, Wave 0 freeze): for D, which is running D1 in `rattle-tls`.** Nothing in
 the frozen package changes D1's plan (`rattle-tls/docs/PLAN.md`). The following are frozen
 **consistently with it**, and D1 should treat them as programme decisions rather than local ones.
 
@@ -787,7 +785,7 @@ the frozen package changes D1's plan (`rattle-tls/docs/PLAN.md`). The following 
    - The engine shape is I3.
    - Handshake message bodies are at most 32,772 bytes. The certificate list has exactly two entries.
    - ALPN `http/1.1` and SNI are required. KeyUpdate is `unexpected_message`.
-5. **Slice.** D keeps cores **16-23**. Use `rattle-http/tools/slice-lock 16-23 -- bazel …` so that the slice is never shared.
+5. **Slice.** D keeps its build slice (slice 2). Use `rattle-http/tools/slice-lock CPUS -- bazel …` so that the slice is never shared.
 
 ## Wave 0 revision gate
 
@@ -810,20 +808,20 @@ freezes. The following hold.
 
 | WS | Repo | Scope | Provides | Consumes | Wave | Slice |
 |---|---|---|---|---|---|---|
-| **A**: ACME lifecycle | `rattle-cat` (`acme/`) | Twin and checked transition function for accounts, orders, authorizations, challenges, reservations and signing completions. The H1–H12 history invariants, the five counters, and the complete transition table. | I4 | I0 types; I2 `VerifiedCsr`, `PreparedCertificate`, `prepare_leaf` and `assemble`, and C's `JwsVerified` (A-local abstract types, refined when B and C land) | 1 | 8-15 |
-| **B**: PKI and issuance | `rattle-pki` | Strict DER, X.509 and PKCS#10 subset twin; `build_csr`, `verify_csr`, `prepare_root`, `prepare_intermediate`, `prepare_leaf`, `assemble`, `bootstrap`, `validate_server` and `check_enrolled`. SKIs use SHA-384 (RFC 7093), so B does not depend on C. | I2 | I0/I1 (after the demonstrator) | 1 (read-only design pass), 2 (build) | 24-31 |
-| **C**: JOSE and codecs | `rattle-jose`, plus a `sha256` worktree of `rattle-sha2` | SHA-256 one-shot (HACL*), base64url and strict PEM (Verilith `text`), bounded JSON, AKP JWK, RFC 9964 thumbprint, `verify_jws` with `decode`, `sign_jws` | JOSE result (`JwsVerified`), codecs, SHA-256 for F's fingerprints | I0/I1 | 3 | 8-15, handed over from E at E's first milestone |
-| **D1**: TLS crypto substrate | `rattle-tls` | AES-256-GCM, HKDF-SHA-384 key schedule, record protection | record and schedule contracts to D2 | rattle-sha2 | 0 (**running**) | 16-23 |
-| **D2**: TLS peers | `rattle-tls` | Restricted client and server engines, negotiation, reassembly, authentication, Finished and closure | I3 (TLS), `HandshakeFacts` | D1, I1, I2 `validate_server`, rattle-x25519mlkem768 | 3 | 16-23 |
-| **E**: HTTP/1.1 | `rattle-http1` | Request and response twin, incremental engines (client and server) and serialization | I3 (HTTP) | `DnsName` (Host) | 2 | 8-15 |
-| **F**: CAT integration and evidence | `rattle-cat` (`app/`, `evidence/`, `acceptance/`) and `rattle-http/shared` | The I0/I1 crate and **I1 demonstrator**; the launcher and evidence; nonces, `authenticate` and the dispatcher; the signer; the HTTPS adapter and health driver; the `ca` and `enroll` drivers; trust-anchor loading; fingerprints | I0, I1, I5, the HTTPS adapter | everything | 1 (shared crate and demonstrator), then 3–4 | 8-15 with A in Wave 1. The first slice handed over in Wave 3–4. |
+| **A**: ACME lifecycle | `rattle-cat` (`acme/`) | Twin and checked transition function for accounts, orders, authorizations, challenges, reservations and signing completions. The H1–H12 history invariants, the five counters, and the complete transition table. | I4 | I0 types; I2 `VerifiedCsr`, `PreparedCertificate`, `prepare_leaf` and `assemble`, and C's `JwsVerified` (A-local abstract types, refined when B and C land) | 1 | slice 1 |
+| **B**: PKI and issuance | `rattle-pki` | Strict DER, X.509 and PKCS#10 subset twin; `build_csr`, `verify_csr`, `prepare_root`, `prepare_intermediate`, `prepare_leaf`, `assemble`, `bootstrap`, `validate_server` and `check_enrolled`. SKIs use SHA-384 (RFC 7093), so B does not depend on C. | I2 | I0/I1 (after the demonstrator) | 1 (read-only design pass), 2 (build) | slice 3 |
+| **C**: JOSE and codecs | `rattle-jose`, plus a `sha256` worktree of `rattle-sha2` | SHA-256 one-shot (HACL*), base64url and strict PEM (Verilith `text`), bounded JSON, AKP JWK, RFC 9964 thumbprint, `verify_jws` with `decode`, `sign_jws` | JOSE result (`JwsVerified`), codecs, SHA-256 for F's fingerprints | I0/I1 | 3 | slice 1, handed over from E at E's first milestone |
+| **D1**: TLS crypto substrate | `rattle-tls` | AES-256-GCM, HKDF-SHA-384 key schedule, record protection | record and schedule contracts to D2 | rattle-sha2 | 0 (**running**) | slice 2 |
+| **D2**: TLS peers | `rattle-tls` | Restricted client and server engines, negotiation, reassembly, authentication, Finished and closure | I3 (TLS), `HandshakeFacts` | D1, I1, I2 `validate_server`, rattle-x25519mlkem768 | 3 | slice 2 |
+| **E**: HTTP/1.1 | `rattle-http1` | Request and response twin, incremental engines (client and server) and serialization | I3 (HTTP) | `DnsName` (Host) | 2 | slice 1 |
+| **F**: CAT integration and evidence | `rattle-cat` (`app/`, `evidence/`, `acceptance/`) and `rattle-http/shared` | The I0/I1 crate and **I1 demonstrator**; the launcher and evidence; nonces, `authenticate` and the dispatcher; the signer; the HTTPS adapter and health driver; the `ca` and `enroll` drivers; trust-anchor loading; fingerprints | I0, I1, I5, the HTTPS adapter | everything | 1 (shared crate and demonstrator), then 3–4 | slice 1 with A in Wave 1. The first slice handed over in Wave 3–4. |
 
 **Concurrency.** At most three heavy builds at once, and at most four live output bases
 programme-wide. Slices pass between leads only at recorded milestone handoffs.
 
 - Wave 1 runs two of them, A and D1, while B designs read-only.
 - Wave 2 runs three: B, D, and E once A's model milestone lands.
-- Wave 3 runs three: C on 8-15 (from E), D2 on 16-23 and B on 24-31.
+- Wave 3 runs three: C on slice 1 (from E), D2 on slice 2 and B on slice 3.
   - F's **stage-3 milestone**, authenticated ACME in memory over A, B, C and E, starts on the
     first slice that B or C hands over.
   - That milestone runs the original negative cases: a repeated request, a wrong account,
@@ -871,7 +869,7 @@ Each brief is the minimum that a cold lead needs, beyond the frozen documents. E
 - never pushes;
 - never edits a frozen document. Changes go through the change procedure.
 
-### A: ACME lifecycle (Wave 1, `rattle-cat/acme`, slice 8-15)
+### A: ACME lifecycle (Wave 1, `rattle-cat/acme`, slice 1)
 
 **Why.** A defines the programme's meaning of "issued once". At-most-one *outstanding*
 operation is weaker than at-most-one *issuance* (Astra §3). The proof must count signing
@@ -909,7 +907,7 @@ duplicate signing.
 
 **Holds.** Do not promise idempotent newOrder.
 
-### B: PKI and issuance (Wave 1 design, then Wave 2, `rattle-pki`, slice 24-31)
+### B: PKI and issuance (Wave 1 design, then Wave 2, `rattle-pki`, slice 3)
 
 **Why.** TLS and enrollment can be proved only if validation returns an authenticated key with
 its provenance, not a Boolean (Astra §7). The CA's only promise is that it signs exactly the TBS
@@ -953,7 +951,7 @@ and the exact advertised URL, and only if the decision consumes the verdict.
 
 **Scope.**
 
-- **SHA-256.** One-shot SHA-256 in a `sha256` branch worktree of rattle-sha2, ported from the HACL* source already in `third_party/libcrux/sha2-hacl.rs`. Prove it against a FIPS 180-4 / HACL* twin with the 2^61 − 1-byte bound. Never merge it to `main` or publish it without Mike.
+- **SHA-256.** One-shot SHA-256 in a `sha256` branch worktree of rattle-sha2, ported from the HACL* source already in `third_party/libcrux/sha2-hacl.rs`. Prove it against a FIPS 180-4 / HACL* twin with the 2^61 − 1-byte bound. Never merge it to `main` or publish it without the maintainer's decision.
 - **Codecs.** base64url and PEM from Verilith `text` (scalar). The bounded JSON subset.
 - **Keys and verification.** The AKP JWK; the thumbprint; `verify_jws` as in INTERFACES.md; `sign_jws` for the client. JOSE stays pure: no nonce store and no account lookup beyond the `KeyLookup` parameter.
 
@@ -967,7 +965,7 @@ hashlib over the specified bytes, and original-byte JWS verification.
 - JWS signatures cross-checked with OpenSSL's ML-DSA-65 over the signing input.
 - SHA-256's claims table. The mandatory plants are recorded. The Astra review is done.
 
-### D1: TLS crypto substrate (running, `rattle-tls`, slice 16-23)
+### D1: TLS crypto substrate (running, `rattle-tls`, slice 2)
 
 **Status.** Running to its own plan (`rattle-tls/docs/PLAN.md`, milestones M1–M4). The frozen
 package confirms that plan: see W0-1 above.
@@ -978,7 +976,7 @@ package confirms that plan: see W0-1 above.
 - CAVP and Wycheproof AES-GCM vectors pass, and so do the key-schedule vectors from tls13.xargs.org.
 - A full-size, fragmented server flight is sealed and opened.
 
-### D2: TLS peers (Wave 3, `rattle-tls`, slice 16-23)
+### D2: TLS peers (Wave 3, `rattle-tls`, slice 2)
 
 **Why.** T5 (1) is the client contract in I3. It is easy to finish a state machine whose
 handshake "works" while CertificateVerify is checked over the wrong transcript, or while
@@ -1052,7 +1050,7 @@ issuance decision and the actual presented credential, with every remaining assu
 - The `ca` and `enroll` drivers. The `ca` driver's signer owns `RootKey` and `IntermediateKey` by move, and uses them only for bootstrap and for `SignAuthorization` tokens (I-5, I-R). The drivers follow the launcher protocol in the rattle-cat README.
 - Trust-anchor loading, and SHA-256 fingerprints (from C).
 - Fault injection.
-- The documented one-command run, through the slice lock: `rattle-http/tools/slice-lock 8-15 -- python3 -I acceptance/run.py --provider command --require-integration`.
+- The documented one-command run, through the slice lock: `rattle-http/tools/slice-lock CPUS -- python3 -I acceptance/run.py --provider command --require-integration`.
 
 **First milestone (already met by Wave 0).** Executable trace fixtures and evidence validation.
 

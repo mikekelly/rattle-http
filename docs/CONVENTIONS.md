@@ -6,8 +6,9 @@ SPEC-REVIEW, PORTING), together with rattle-mldsa's README for the claims-table 
 
 ## Repositories
 
-All repositories are local git repositories under `/home/ubuntu/code`, MIT, Copyright (c) 2026
-Mike Kelly. **Nothing is pushed and no GitHub repository is created without Mike's OK.**
+All repositories are git repositories checked out side by side in one directory, MIT, Copyright
+(c) 2026 Mike Kelly. **Nothing is pushed and no GitHub repository is created without the
+maintainer's decision.** (They have since been published under `github.com/mikekelly/`.)
 
 | Repo | Bazel module | Workstreams | Holds |
 |---|---|---|---|
@@ -15,7 +16,7 @@ Mike Kelly. **Nothing is pushed and no GitHub repository is created without Mike
 | `rattle-cat` | `rattle_cat` | A, F | `acme/` (A: model twin and transition), `app/` (F: binding, dispatcher, adapter, drivers `ca` and `enroll`), `evidence/` (I5), `acceptance/` (the harness), `fixtures/` |
 | `rattle-pki` | `rattle_pki` | B | DER and X.509 twin, PKCS#10, issuance, path validation, driver |
 | `rattle-jose` | `rattle_jose` | C | base64url and PEM, bounded JSON, JWK/AKP, thumbprint, JWS verify and sign, driver |
-| `rattle-sha2` (branch `sha256`, worktree `../rattle-sha2-sha256`) | `rattle_sha2` | C | one-shot SHA-256 from the HACL* source already in `third_party/libcrux`. It is **not** merged to `main` or published without Mike. |
+| `rattle-sha2` (branch `sha256`, worktree `../rattle-sha2-sha256`) | `rattle_sha2` | C | one-shot SHA-256 from the HACL* source already in `third_party/libcrux`. It is **not** merged to `main` or published without the maintainer's decision. |
 | `rattle-tls` | `rattle_tls` | D1, D2 | AES-256-GCM, key schedule, record (D1); messages, engines, driver (D2) |
 | `rattle-http1` | `rattle_http1` | E | HTTP/1.1 twin, request and response engines, driver |
 
@@ -50,9 +51,9 @@ toolchain checkout.
 from rattle-x25519mlkem768, with the same NOTICE wording:
 
 ```
-# user.bazelrc (machine settings; the same in every repo)
-build --repository_cache=/home/ubuntu/code/rattle/downloads/bazel-repo-cache
-build --jobs=8
+# user.bazelrc (optional, untracked machine settings; the same in every repo)
+build --repository_cache=<a shared download cache>
+build --jobs=<N>
 ```
 
 **Published siblings** come in by `git_override` at a pinned commit. **Unpublished siblings**
@@ -131,16 +132,15 @@ Every crypto-boundary row says how O1, O2 and O3 (INTERFACES.md) are discharged.
 | E | consumed length off by one; a duplicate field dropped; premature completion; a HEAD response body parsed; 204 with Content-Length accepted |
 | F | a nonce consumable twice; a nonce left valid after a request that fails its signature; a refused request reaching `transition`; `Replay-Nonce` missing on an error; a `SignAuthorization` executed twice; a fixture run reported as integration; a CryptoLog `Entry` forged outside the shared crate (the I1 demonstrator) |
 
-## Host rules (shared CI host)
+## Build rules
 
-- **Every build and test.** Run each under `nice -n 19 taskset -c <slice> … --jobs=8`. A slice is 8 cores: `8-15`, `16-23` or `24-31`. Cores `0-7` are kept for CI.
-- **At most three heavy builds host-wide**, one per slice. WORKSTREAMS.md assigns slices to leads. `rattle-http/tools/slice-lock` takes an exclusive `flock` on the slice before running a command, so two builds never share one.
+- **Every build and test.** Plain `bazel` works. On a machine that runs several heavy builds at once, a build may be run under an optional CPU lock: `rattle-http/tools/slice-lock CPUS -- COMMAND` pins the command to a `taskset` CPU list (a *slice*) at the lowest priority and takes an exclusive `flock` named after that list, so two builds never share a slice. Set `--jobs` to the slice's size in `user.bazelrc`.
+- **Slices during the programme.** At most three heavy builds ran at once, one per slice (slices 1 to 3). WORKSTREAMS.md assigns slices to leads.
 - **Output bases.** At most **four live Bazel output bases programme-wide**, about 7 GB each, and at most two per lead. Run `bazel clean --expunge` when a worktree's work is done, and record each base in the lead's handoff. Keep at least 30 GB free: `slice-lock` checks free space again *after* it acquires the slice.
 - **Bazel servers.** A Bazel server keeps the CPU affinity of the client that started it. Before using a worktree on a different slice, run `bazel shutdown`, then start it again through `slice-lock`.
 - **Slice ownership.** A slice passes from one lead to the next only at a recorded milestone handoff (WORKSTREAMS.md).
 - **No synthetic load.** No CPU or I/O hog loops and no oversized test-thread counts.
 - **Network.** Bind only `127.0.0.1`, on ephemeral ports. Never touch global trust stores. Use private per-run directories under the repo's `bazel-out` or a scratch directory.
-- **Self-hosted CI.** Public or would-be-public repositories never use this host's self-hosted CI runners.
 - **Waiting.** Use bounded scripts or background notifications, not inference-turn polling.
 
 ## Astra reviews
@@ -152,7 +152,7 @@ codex exec -m gpt-6.3-astra -c model_reasoning_effort=high -s read-only --no-sub
   --skip-git-repo-check -C <dir> --json -o <out.md> - < question.md > events.jsonl
 ```
 
-- **Where the files go.** Each review's question, events and verdict go in `/home/ubuntu/code/rattle/logs/astra-<topic>/`.
+- **Where the files go.** Each review's question, events and verdict are kept together as a run log named `astra-<topic>`, outside the repositories.
 - **Disposition.** It is recorded in that repository's `docs/REVIEWS.md` with the reviewed commit SHA, each finding, and what changed or why not.
 - **When.** Each lead gets a **plan review** before executing, and a **conformance review** of a fixed revision before handing off. The final programme review is a separate Astra run on fixed revisions of every repository.
 - **Wording.** Phrase questions as design or conformance reviews: "check whether…", "identify gaps between the contract and the standard", "which inputs are accepted that the profile refuses". The words "falsify", "attack", "exploit", "corrupt" and "replay" got Codex runs stopped twice on 20 Dec 2026. Say "repeated request", "retransmission" or "single-use nonce" instead of "replay".
@@ -163,6 +163,6 @@ codex exec -m gpt-6.3-astra -c model_reasoning_effort=high -s read-only --no-sub
 PROFILE, INTERFACES, THEOREM, ACME, MANIFEST, CONVENTIONS and the I5 schema are frozen.
 
 1. **Proposal.** The lead who needs a change adds an entry at the top of WORKSTREAMS.md, under "Changes affecting running workstreams". The entry gives an id, the document and section, the reason, and the workstreams affected.
-2. **Decision.** The orchestrator approves it, or asks Mike where an owner decision is needed, then edits the frozen document and states the change in that document's header line.
+2. **Decision.** The orchestrator approves it, or asks the maintainer where an owner decision is needed, then edits the frozen document and states the change in that document's header line.
 3. **Evidence schema.** A change to a released I5 schema, including any change to its required fields, bumps `schema_version`. A validator refuses evidence of any other version: a v2 validator refuses v3 evidence (CR-10, after CR-9's field changes). A version not yet released may be amended in place: v3's profile revision became a bounded integer, which the cases check against PROFILE.md's exact revision (CR-11).
 4. **Acknowledgement.** The affected leads acknowledge the change in their repositories' `docs/REVIEWS.md`. Strengthening a contract within one's own crate needs no entry.

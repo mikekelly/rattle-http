@@ -1,7 +1,7 @@
 # Donors, pins and licences
 
 Frozen by Wave 0, 20 December 2026. Donors are **untrusted data**. They are read, never built
-or executed on this host. Checkouts are under `/home/ubuntu/code/rattle-http-refs/`.
+or executed.
 
 ## Release boundary
 
@@ -32,14 +32,14 @@ specification, comment or test data is copied, and no port is made function by f
 | Donor | Pin | Licence (checked at the pin) | Status | Notes |
 |---|---|---|---|---|
 | [Verilith](https://github.com/verilith/verilith) | `8dd0ab8ec4098521861274190834c40ecb160417` | MIT OR Apache-2.0 (`LICENSE-MIT`, "The Verilith Authors"), with per-file exceptions in `THIRD-PARTY.md` | **May be ported**, file by file, under MIT. Keep the Verilith MIT notice in `NOTICE`. | Its verification results are **not reproduced** here. Every claimed property is proved again in AnTT, or marked otherwise. |
-| [Pebble](https://github.com/letsencrypt/pebble) | `e06fce8a9af1e101bbad86ee22601bdac30377e5` | MPL-2.0 | **Reference only.** Behaviour and differential tests. | Go 1.27 is not installed here, so differential runs are unverified. Its default config binds `0.0.0.0` (`test/config/pebble-config.json`), so never run it unchanged on this host. Control its random nonce rejection and challenge delay when comparing traces. |
+| [Pebble](https://github.com/letsencrypt/pebble) | `e06fce8a9af1e101bbad86ee22601bdac30377e5` | MPL-2.0 | **Reference only.** Behaviour and differential tests. | Go 1.27 is not installed here, so differential runs are unverified. Its default config binds `0.0.0.0` (`test/config/pebble-config.json`), so never run it unchanged. Control its random nonce rejection and challenge delay when comparing traces. |
 | [instant-acme](https://github.com/djc/instant-acme) | `938feafe4499204c737c4594d8f4d43f090ec7e4` | Apache-2.0 | Reference for client message flow. Porting is possible with notice, but none is planned. | — |
 | [RustCrypto formats](https://github.com/RustCrypto/formats) | `5c1cd0e4565d18f5dec08143a086a9011a97f390` | Apache-2.0 OR MIT (per crate: `x509-cert/LICENSE-*`) | Structural reference (`x509-cert`, `der`, `spki`, `pem-rfc7468`) | — |
 | [rcgen](https://github.com/rustls/rcgen) | `710d822629dbb6265664a548bc18b4471b5b7513` | MIT OR Apache-2.0 | Structural reference for certificate writers | — |
 | [rattle-x509](https://github.com/safdafang/rattle-x509) | `d30989c00548fd90301cf5318e64be1f63b81ef6` | Apache-2.0 | **Techniques only** (cursor, bounded parsing). Porting would need Apache NOTICE handling, and no contract may be ported as is. | Astra found weak contracts: `der/specs/Lib.antt:25–33` `CanonicalDerLength` does not equate the decoded length with every length octet; `x509/src/lib.rt:669–679` gives bounds only; `verify/src/lib.rt:335–350` has no DNS postcondition. It depends on another author's crypto (`MODULE.bazel:6–13`). |
 | [base64-rattle](https://github.com/jiayaoqijia/base64-rattle) | `8fe38d3e48001ee482b96c6ea157f1fe6d37cc20` | **GPL-3.0** | **Reference only**, and in practice not needed: Verilith `text` base64 is the donor | — |
 | [rattle-web](https://github.com/jorgsowa/rattle-web) | `bd51dd873a39581649ce2a094b9aef9d78e2e03d` | **No licence** | **Reference only. Never in a releasable tree.** | Its chain spec is a phase-2 reference for the layer algebra |
-| ratgnix (`~/code/ratgnix`, branch `pq-tls`) | `78943d3d313937176d16663c5a70248a5ba92a1a` | **No licence upstream.** Mike's decision covers use, not redistribution rights (Astra §12). | **Reference only. Never in a releasable tree.** | Engineering reference: hybrid shares, CertificateVerify, entropy, record splitting. Its `MODULE.bazel:31–63` is the pattern for reconciling crypto pins. Its TLS is suite 0x1303 and SHA-256, and tested only. |
+| ratgnix (an unpublished repository, branch `pq-tls`) | `78943d3d313937176d16663c5a70248a5ba92a1a` | **No licence upstream.** The maintainer's decision covers use, not redistribution rights (Astra §12). | **Reference only. Never in a releasable tree.** | Engineering reference: hybrid shares, CertificateVerify, entropy, record splitting. Its `MODULE.bazel:31–63` is the pattern for reconciling crypto pins. Its TLS is suite 0x1303 and SHA-256, and tested only. |
 | Published Rattle crypto (`github.com/mikekelly/rattle-*`) | [CONVENTIONS.md pin set](CONVENTIONS.md#pin-set) | MIT | Bazel dependencies, never copied | Their READMEs' claims tables set the hypotheses in THEOREM.md |
 | Rattle | `3237c1496bb7566637d2bacf51c67d8c984d4e56` | Apache-2.0 | Toolchain. MODULE.bazel and `.bazelrc` settings are copied with notice, as in the crypto repos. | Compiler SHA-256 `f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0` |
 | OpenSSL 3.5.5 (system) | `OpenSSL 3.5.5 27 Jan 2026` | Apache-2.0 | **Test peer only.** It is never linked. | It lists X25519MLKEM768 and ML-DSA. Wave 0 generated an ML-DSA-87/65 chain and CSR with it (sizes in PROFILE.md). No handshake has been confirmed yet. |
@@ -80,4 +80,4 @@ must be none. The `NOTICE` reproduces Verilith's MIT notice.
 
 1. **No copying from reference-only donors.** Read them, never paste them. This covers MPL, GPL and unlicensed sources.
 2. **Record each import as it lands.** Record every ported file when it is imported, not at release.
-3. **Never run donor code on this host.** This includes Pebble, Verilith's tests and benches, and rattle-web. Exactly one exception exists: a later wave may build Pebble or rcgen for differential tests in a disposable directory, only with the orchestrator's approval, bound to 127.0.0.1, and with the run recorded in `REVIEWS.md`.
+3. **Never run donor code.** This includes Pebble, Verilith's tests and benches, and rattle-web. Exactly one exception exists: a later wave may build Pebble or rcgen for differential tests in a disposable directory, only with the orchestrator's approval, bound to 127.0.0.1, and with the run recorded in `REVIEWS.md`.

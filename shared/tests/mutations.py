@@ -3,14 +3,15 @@
 Plant only in a disposable worktree, never in a checkout that anything else builds
 (CONVENTIONS.md, "Twins, mutation and planted bugs"):
 
-    git -C ~/code/rattle-http worktree add -b plants /home/ubuntu/code/rattle-http-plants HEAD
-    cd /home/ubuntu/code/rattle-http-plants/shared && cp ~/code/rattle-http/shared/user.bazelrc .
+    # from the rattle-http checkout
+    git worktree add -b plants ../rattle-http-mut HEAD
+    cd ../rattle-http-mut/shared        # copy user.bazelrc here too, if you use one
     python3 -I tests/mutations.py N
-    ../tools/slice-lock 8-15 -- bazel build //rattle_http_shared //consumer:shared_demo //cli:demo
+    bazel build //rattle_http_shared //consumer:shared_demo //cli:demo
     git checkout -- . && git status --short          # between plants: clean
     # when done:
-    bazel clean --expunge && cd ~ && git -C ~/code/rattle-http worktree remove /home/ubuntu/code/rattle-http-plants
-    git -C ~/code/rattle-http branch -D plants
+    bazel clean --expunge && cd ../../rattle-http && git worktree remove ../rattle-http-mut
+    git branch -D plants
 
 Each replacement must match exactly once, or nothing is written. Every bug but 8a, 8b and 2e
 is expected to fail the build: with a compiler diagnostic (6a to 6g) or a proof that does not
