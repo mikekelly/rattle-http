@@ -7,6 +7,21 @@ rulings themselves are at the top of [WORKSTREAMS.md](WORKSTREAMS.md), and the r
 
 ## Status
 
+**Update, 21 December 2026 (later the same day).** The repositories' `main` branches have moved
+past the published pins described below. On those branches: rattle-mlkem proves ML-KEM-768 and
+ML-KEM-1024 key generation, encapsulation and decapsulation against its FIPS 203 twin, and
+rattle-x25519mlkem768 states its exchange in those terms; rattle-tls proves the client's and the
+server's transcript decomposition, the application keys and the application-data stream over
+runs of its step contract (the wire link for handshake messages and an exact step twin are
+open); rattle-http1 proves server response completion; rattle-pki proves the round trip over
+its producers; and rattle-cat proves parts of the dispatcher's run invariant and passed its gate
+again at `4104c40` (28/28, 19/19 and 22/22 items crossed by checked code; 2/2 observed by the
+adapter in each case). ML-DSA's Verify, KeyGen and Sign are still tested only. **THEOREM.md has
+not been revised for any of this**: its statuses, and the tables below, are those of the
+published review round. Each repository's `docs/CLAIMS.md` and rattle-cat's `docs/HANDOFF.md`
+say what is proved there now. No review has read these branches.
+
+
 **Status, 21 December 2026, at publication, after the final reviews (CR-9), the re-review
 (CR-10) and the final check (CR-11).** The design is frozen: Wave 0 revision 3, with the change
 rulings CR-1–CR-12 in [WORKSTREAMS.md](WORKSTREAMS.md). Every workstream has built its
