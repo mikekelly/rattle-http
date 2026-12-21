@@ -3,8 +3,8 @@
 **Frozen by Wave 0, 20 December 2026, revision 3; change rulings CR-1, CR-3, CR-9, CR-10, CR-11
 and CR-12 applied.** CR-12 (21 December 2026) restates H-SHA256's source in the assumption ledger:
 rattle-sha2 proves one-shot SHA-256 against its twin for inputs of at most 2^61 − 1 bytes, and the
-twin is reviewed, not proved, against FIPS 180-4. CR-11 splits the boundary items' success observations into proved and tested
-only. CR-9 (WORKSTREAMS.md) followed Astra's final reviews (REVIEWS.md,
+twin is reviewed, not proved, against FIPS 180-4. CR-11 splits the boundary items' success
+observations into proved and tested only. CR-9 (WORKSTREAMS.md) followed Astra's final reviews (REVIEWS.md,
 `astra-final-2026-12-20`). It gives each implication a status at the final pins, with I-5 and
 I-6 tested only. It names the open implementation refinements R-TLS-HIST and R-APP, on which
 I-8, I-D, I-L, T5, T5-deny and T5-lost are conditional (I-9 on R-TLS-HIST). It states T5-lost's

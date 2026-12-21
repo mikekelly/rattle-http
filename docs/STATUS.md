@@ -20,7 +20,8 @@ No review has read the published pins, and CR-11's changes have not been re-revi
 repository holds the frozen documents and the shared crate `shared/` (I0 and I1), and no
 protocol code.
 
-Two sets of revisions are recorded below, and they differ for every repository:
+Two sets of revisions are recorded below. The final reviews' revisions and the published pins
+differ for every repository:
 
 - **The revisions the reviews read** are history. The final reviews' revisions are the *final
   pins* named in CR-9's records; the gate also passed there.
