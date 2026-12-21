@@ -58,7 +58,7 @@ change rulings CR-9 to CR-11 record the dispositions. Read [docs/STATUS.md](docs
 | [rattle-cat](https://github.com/mikekelly/rattle-cat) | A, F | The ACME lifecycle model and its history laws; the `ca` and `enroll` drivers, the launcher, the evidence schema and the acceptance gate. Go here to run the scenario. |
 | [rattle-pki](https://github.com/mikekelly/rattle-pki) | B | Strict DER, the X.509 and PKCS#10 subset, issuance and path validation |
 | [rattle-jose](https://github.com/mikekelly/rattle-jose) | C | base64url and PEM, bounded JSON, AKP JWK, thumbprints, JWS verification and signing |
-| [rattle-sha2](https://github.com/mikekelly/rattle-sha2) | C | One-shot SHA-256, built on a `sha256` branch of that repository |
+| [rattle-sha2](https://github.com/mikekelly/rattle-sha2) | C | One-shot SHA-256, on that repository's `main` since `917a2f2` |
 | [rattle-tls](https://github.com/mikekelly/rattle-tls) | D1, D2 | AES-256-GCM, the key schedule and record protection; the restricted TLS 1.3 client and server engines |
 | [rattle-http1](https://github.com/mikekelly/rattle-http1) | E | The HTTP/1.1 twin, and the request and response engines |
 | rattle-http (this repository) | programme, F | The frozen documents and the shared crate |
