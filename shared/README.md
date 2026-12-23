@@ -44,8 +44,9 @@ bugs only in a disposable worktree (`tests/mutations.py`, `docs/PROOFS.md`).
 **Last result (20 December 2026, revision `e8a4c65` and its documentation).** Rattle `3237c149`, compiler SHA-256 `f33002fb…47e0`;
 `rattle_mldsa` `f36032f3`, `rattle_sha3` `74185faa`. The build exits 0; `bazel-bin/cli/demo`
 has SHA-256 `4490aafa85a5b872d4037de9c3675152b113135005f5b7e70f7548c815fea0c3`. The shared
-sources are unchanged from `fbe939b` to the programme's final pin `a4a8f03`; this result was
-not re-measured there. Tests:
+Rattle sources stayed unchanged from `fbe939b` through the final reviews at `a4a8f03`, the
+[gate pin](../docs/STATUS.md#merged-revisions) `bfbd2d4` and the merge at `db9a61c`. The
+measurements below are from the earlier run.
 
 | Test | Result |
 |---|---|
