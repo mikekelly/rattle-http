@@ -2,17 +2,19 @@
 
 ## Status
 
-**21 December 2026.** The last recorded phase-1 gate passed at rattle-cat `4104c40`.
-The repositories then merged the roadmap work into `main`. Several libraries had advanced
-past the commits the gate used. No independent review has read that gate or the merged set.
-The [reviews](REVIEWS.md) and [rulings through CR-12](#change-rulings) stand at the
-revisions they name. [CR-13 and the proposed status changes](PROPOSALS.md) await a decision.
+**23 December 2026.** The current command gate passed all three scenarios
+with the published [CAT pin set](https://github.com/mikekelly/rattle-cat/blob/7a950787720672963852f5cff30d10b5f2831150/MODULE.bazel).
+The [review record](REVIEWS.md) identifies which revisions the independent
+reviews examined. The [CR-13 decisions](PROPOSALS.md) align the HTTPS and TLS
+observations with the gate. The [composition theorem](THEOREM.md) keeps the
+existing implication labels and run-level hypotheses.
 
 ## Latest recorded gate
 
-At 13:32 UTC the launcher exited 0 at rattle-cat
-[`4104c40`](https://github.com/mikekelly/rattle-cat/commit/4104c4095fab7d7ac1a542871b537671d584ccee).
-The manifest attested both drivers. The evidence uses schema v3 and PROFILE revision 7.
+At 06:12 UTC on 23 December the launcher exited 0 at rattle-cat
+[`7a95078`](https://github.com/mikekelly/rattle-cat/commit/7a950787720672963852f5cff30d10b5f2831150).
+The build manifest attested both drivers. The launcher used the command provider
+and required integration. The evidence uses schema v3 and PROFILE revision 7.
 
 | Case | Trace | Integration | Crossed by checked code | Observed by tested adapter code | External checks |
 |---|---|---|---|---|---|
@@ -23,18 +25,34 @@ The manifest attested both drivers. The evidence uses schema v3 and PROFILE revi
 The required items are the same as at [the first published gate](#the-phase-1-gate-at-the-published-pins).
 Four HTTPS observations now count as checked in `success`, two in each other case. Only
 `ca:socket` and `enroll:socket` stay with the tested adapter. The drivers also take failure
-origins from TLS. [The proposed CR-13](PROPOSALS.md#cr-13) explains both changes and the
+origins from TLS. [CR-13](PROPOSALS.md#cr-13) explains both changes and the
 limits of these observations. The [claims matrix](https://github.com/mikekelly/rattle-cat/blob/4104c4095fab7d7ac1a542871b537671d584ccee/acceptance/claims-matrix.json)
 is unchanged since `c8eff20`. I-1, I-2 and I-4 through I-7 still carry `tested_only`.
 T5, T5-deny and T5-lost still assume R-TLS-HIST and R-APP, with R-POLICY also on T5-deny
 and I-D.
 
-The [gate record](https://github.com/mikekelly/rattle-cat/blob/7bac3af29dd147206498ecc2ccd4d36a6764db5d/docs/HANDOFF.md)
-gives the executable hashes and the two earlier refusals. The passing run used a cold
-build without a disk cache, a real sibling checkout of Rattle at `3237c14` and
-[the pinned PROFILE.md checkout](#the-profilemd-checkout-for-the-gate). The archive
-`acceptance/archive/2026-12-21T133206Z` is git-ignored. The record was written before
-the merge, when it still called `c8eff20` the result for `main`.
+The gate used rattle-tls [`5427985`](https://github.com/mikekelly/rattle-tls/blob/54279850c72e94258abe7ea7dd01ac2d3475ceb2/docs/CLAIMS.md)
+and rattle-mldsa [`eac8947`](https://github.com/mikekelly/rattle-mldsa/blob/eac8947830fab2b43ca2c3da35cb9355e585bef8/docs/CLAIMS.md).
+The other nine library revisions are the 21 December merge commits below.
+ML-DSA Verify now matches its bounded twin for both parameter sets. KeyGen and
+Sign remain tested only as whole operations. The TLS engine accounts for
+consumed handshake bytes through completion under its stated conditions.
+Relating those bytes to the completion witness and the outbound flights remains open.
+
+The local archive `acceptance/archive/2026-12-23T061253Z` contains the report,
+three evidence records, manifest and build log. The build used Rattle `3237c14`,
+a shared disk cache with all outputs materialized and the pinned profile checkout.
+
+| Executable | SHA-256 |
+|---|---|
+| `ca` | `48d30cc106909914d27220b42b4bc0077af0e5e26d2485bd3b8ed762f339bd3e` |
+| `enroll` | `c52e1c0200da1271dbe19894275076311369d67e55d64e03972eef9bceac8132` |
+
+Earlier 23 December gates at `aa21c53` and `c5195f3` used TLS `d92678e` and
+ML-DSA `6982375`. They had the same counts and executable hashes. The
+[21 December gate at `4104c40`](https://github.com/mikekelly/rattle-cat/blob/7bac3af29dd147206498ecc2ccd4d36a6764db5d/docs/HANDOFF.md)
+had the same counts with different executables. Its 13:32 UTC run used TLS
+`d565eac` and the original PROFILE checkout at `bfbd2d4`.
 
 ## Merged revisions
 
@@ -42,7 +60,7 @@ The second column follows rattle-cat's
 [`MODULE.bazel`](https://github.com/mikekelly/rattle-cat/blob/4104c4095fab7d7ac1a542871b537671d584ccee/MODULE.bazel).
 The third gives each phase-1 repository's `main` after the 21 December merge and links
 to its claims table. Only the HTTP/1.1 and TLS library pins changed between the two
-published gates.
+21 December gates. This table is a historical snapshot.
 
 | Repository | Gate at 13:32 UTC | Merged revision | What to read there |
 |---|---|---|---|
@@ -59,10 +77,8 @@ published gates.
 | rattle-x25519mlkem768 | `0d2f618` | [`c8c8d2d`](https://github.com/mikekelly/rattle-x25519mlkem768/blob/c8c8d2d246a15495bbecc78ee3558d9aa4800c10/docs/CLAIMS.md) | The three exchange functions now state their results in the ML-KEM twin's terms. |
 | rattle-mldsa | `f36032f` | [`6982375`](https://github.com/mikekelly/rattle-mldsa/blob/69823756d10ff24c7a8e2e420477f68d9b54f634/docs/CLAIMS.md) | Parts of Verify proved. Whole Verify, KeyGen and Sign still tested only. |
 
-rattle-tls `d92678e` still pins the earlier hybrid and ML-KEM. Moving those pins, building
-the adapter against the history proofs and running a gate on the resulting graph remain
-separate work. The [status proposals](PROPOSALS.md#proposed-status-changes) distinguish
-evidence at each revision from what remains open.
+The CAT root overrides the standalone TLS pins for the hybrid and ML-KEM.
+The [latest gate](#latest-recorded-gate) exercised that combined graph.
 
 ## First publication
 
@@ -134,20 +150,18 @@ these for the whole graph, so every module builds against them.
 
 The acceptance launcher reads PROFILE.md's revision from a rattle-http checkout beside rattle-cat
 (`../rattle-http`), and refuses to start the drivers (`profile_not_at_the_pinned_commit`) unless
-that checkout's `HEAD` is exactly the `rattle_http_shared` pin,
-`bfbd2d467a771b83264cb9a32ebc3b33198af12c`, with `docs/PROFILE.md` unmodified (rattle-cat
-`acceptance/run.py`, `profile_pinned`). This repository's `main` has moved past `bfbd2d4`: its
-later commits change documentation, comments and the optional `tools/slice-lock`, not
-`docs/PROFILE.md` (still revision 7) and not the shared crate's Rattle sources. A checkout of
-`main` is therefore refused. To run the gate, check out the pinned commit:
+that checkout's `HEAD` matches the root's `rattle_http_shared` pin with
+`docs/PROFILE.md` unmodified. Use a separate sibling for the gate and keep the
+current records on `main`. For CAT `7a95078`, use the following commands in the
+directory containing rattle-cat.
 
 ```sh
-# in the directory that holds rattle-cat
 git clone https://github.com/mikekelly/rattle-http.git
-git -C rattle-http checkout --detach bfbd2d467a771b83264cb9a32ebc3b33198af12c
+git -C rattle-http checkout --detach db9a61c1eaf11a0dce33649e9496be0790ca571a
 ```
 
-Read the current records on `main`, on GitHub or in a second clone.
+For the 21 December gates at `c8eff20` and `4104c40`, use
+`bfbd2d467a771b83264cb9a32ebc3b33198af12c` instead.
 
 ## The phase-1 gate at the published pins
 
@@ -218,7 +232,8 @@ The claims carry R-POLICY on T5-deny and I-D.
 | CR-10 | 23:41 | The re-review's remaining findings: C3, C6 (with R-POLICY), schema v3 and the PROFILE revision in the evidence, PROFILE revision 7 (D-T9's injected loss), small should-fixes, L13 in rattle-tls |
 | CR-11 | 00:07 (21 Dec) | The final check: success observations split into proved and tested only; R-POLICY propagated; `quiet` narrowed; schema v3 amended before release; one final gate |
 | CR-12 | 21 Dec 2026 | THEOREM.md's H-SHA256: rattle-sha2 proves one-shot SHA-256 against its twin for inputs of at most 2^61 − 1 bytes; the twin is reviewed against FIPS 180-4 |
+| CR-13 | 23 Dec 2026 | Four checked HTTPS observations, two tested sockets, TLS failure origins in schema v3 and updated evidence at the published pins |
 
-At the merge, [rattle-cat's review record](https://github.com/mikekelly/rattle-cat/blob/7bac3af29dd147206498ecc2ccd4d36a6764db5d/docs/REVIEWS.md)
-acknowledged CR-12 for F. [rattle-jose's record](https://github.com/mikekelly/rattle-jose/blob/9c8db978c969e6a30785cb92b8c6140b9b7dd19c/docs/REVIEWS.md)
-still lacked C's acknowledgement.
+The [CAT](https://github.com/mikekelly/rattle-cat/blob/7a950787720672963852f5cff30d10b5f2831150/docs/REVIEWS.md)
+and [JOSE](https://github.com/mikekelly/rattle-jose/blob/b27da05593de6283475845f15c19329fea1dbbf4/docs/REVIEWS.md)
+records acknowledge CR-12. CAT also records CR-13.

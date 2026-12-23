@@ -109,7 +109,7 @@ Statuses as in CONVENTIONS.md. For each crypto row, **O1** (the right inputs and
 | `Operation::open` and `reopen`: a fresh, empty log with the next id, recorded | Proved | `consumer/src/lib.rt` |
 | Outside the crate, no code can construct an `Entry`, a `CryptoLog` or an `Rnd32`, access a log's fields (to push onto or edit its entries), or read a role key's seed | Tested only | the compiler's privacy diagnostics on plants 6a–6e and 6g |
 | A signing key of one role cannot be passed to another role's wrapper (O1's key selection); public keys are typed by parameter set only | Tested only | the type checker's diagnostic on plant 6f |
-| **The bridges H-WRAP-\*, as call behaviour.** The recorded ok is `is_ok()` of the wrapper's one `rattle_mldsa` call on the recorded key, M, `[]` and signature (H-WRAP-VERIFY). Below `LOG_LIMIT` a signing wrapper makes one call with the key's own seed; a successful one's signature is recorded and returned exactly as written, and an unsuccessful one records `[]` and returns the mapped error, never `LogFull`; at `LOG_LIMIT` it makes no call (H-WRAP-SIGN, CR-3 wording). A role key's public key and seed are those of its one `generate_key_pair` call (H-WRAP-KEYGEN). This is distinct from the proved log equations (rows above) and from the functional hypotheses H-MLDSA-* (next row). | **Reviewed** in F-R1 (REVIEWS.md; Astra, at rattle-http `edd4e79`, shared code `406fc52`): all 13 primitive calls hold, signing with the S5 qualification that F-CR5 adopted (CR-3). **Not covered by F-R1:** the later KeyGen refactor (`e8a4c65`, measured at `fbe939b`), which moved H-WRAP-KEYGEN's four calls into `generate_*_from`. It was rebuilt and retested by the A/F lead (WORKSTREAMS.md F-I1-GATE). No review has recorded a verdict on it: the final libraries review had the crate in scope but gave no verdict on that call's new place, and its finding 9 asks for this separation. Also Tested. | each wrapper's one `// H-WRAP-…` line; plants 8a, 8b; `purposes.py` |
+| **The bridges H-WRAP-\*, as call behaviour.** The recorded ok is `is_ok()` of the wrapper's one `rattle_mldsa` call on the recorded key, M, `[]` and signature (H-WRAP-VERIFY). Below `LOG_LIMIT` a signing wrapper makes one call with the key's own seed; a successful one's signature is recorded and returned exactly as written, and an unsuccessful one records `[]` and returns the mapped error, never `LogFull`; at `LOG_LIMIT` it makes no call (H-WRAP-SIGN, CR-3 wording). A role key's public key and seed are those of its one `generate_key_pair` call (H-WRAP-KEYGEN). This is distinct from the proved log equations (rows above) and from the functional hypotheses H-MLDSA-* (next row). | **Reviewed** in F-R1 (REVIEWS.md; Astra, at rattle-http `edd4e79`, shared code `406fc52`): all 13 primitive calls hold, signing with the S5 qualification that F-CR5 adopted (CR-3). The [23 December source review](https://github.com/mikekelly/rattle-cat/blob/c5195f3aae03453b0de5c937113f72330e9b7864/docs/REVIEWS.md) covered the later KeyGen refactor in all four roles at `db9a61c`. Call count and seed correspondence rest on inspection. Also tested. | each wrapper's one `// H-WRAP-…` line; plants 8a, 8b; `purposes.py` |
 | ML-DSA-65 verification as FIPS 204 with ctx = empty, on the vectors used (H-MLDSA-VERIFY); sign-then-verify and key generation through the wrappers (H-MLDSA-SIGN, H-MLDSA-KEYGEN) | Tested only | `vectors.py`, `purposes.py` |
 | The record of a signature and the signature returned are the same bytes | Proved | `record_sign65`, `record_sign87`; plant 10 |
 | `specs.msg`: Jws = protected ‖ `.` ‖ payload; CsrSelf and CertIssue = the DER as given; TlsServerCv = 0x20 × 64 ‖ "TLS 1.3, server CertificateVerify" ‖ 0x00 ‖ TH, written out in full (146 octets) for a TH of 48 distinct octets | Proved (known answers, kernel evaluation) | `specs/Msg.antt`, `specs/Kats.antt` |
@@ -123,13 +123,15 @@ Statuses as in CONVENTIONS.md. For each crypto row, **O1** (the right inputs and
 
 ## What is not claimed
 
-- **ML-DSA's correctness and termination.** H-MLDSA-* are named hypotheses (rattle-mldsa's top
-  level has no functional contract, and its eight public functions are `#[partial]`); every
-  wrapper is therefore `#[partial]` too, and its contract holds only when it returns.
-- **The bridge as a theorem.** That the recorded ok, signature and public key are the
-  primitive's is H-WRAP-*: one line per wrapper, reviewed (F-R1, at `edd4e79`) and tested, never
-  proved. The KeyGen calls' current place in `generate_*_from` has no recorded review verdict.
-  That ML-DSA itself is correct is H-MLDSA-*, tested only.
+- **ML-DSA's correctness and termination.** The standalone shared build pins
+  `f36032f`. The CAT build at `7a95078` uses rattle-mldsa `eac8947`, which proves
+  verification against its bounded twin for 65 and 87. Top-level signing and key
+  generation remain tested. Every wrapper here is still partial. Its contract
+  applies to calls that return.
+- **The bridge as a theorem.** Review and tests connect the logged values to
+  the primitive calls. The wrapper contracts alone do not prove that connection.
+  F-R1 covered the original calls. The 23 December review covered the refactored
+  KeyGen calls in `generate_*_from`.
 - **Uniqueness of `LogIds` as a theorem.** It is a run-time fact (`TakeOnce`), not a contract.
   `new_log` at the last of 2^64 ids never returns rather than repeat an id.
 - **Distinct public keys across roles.** A run-time check in I4's staged key-set invariants,

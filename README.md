@@ -17,43 +17,41 @@ in the sibling repositories listed below. This repository holds what they share:
   signing, verification and key generation of the programme goes;
 - [`tools/slice-lock`](tools/slice-lock), an optional build helper.
 
-**Status: research code. Not audited. No constant time, and no erasure of secrets. The final
-independent reviews found that the programme "does not conform" as it stood at the revisions
-they read; change rulings CR-9 to CR-11 record the dispositions. Read
-[docs/STATUS.md](docs/STATUS.md) and [docs/THEOREM.md](docs/THEOREM.md) before relying on
-anything here.**
+**Research code.** The 23 December integration gate passed all three scenarios.
+Full programme conformance remains open. This implementation has no security audit,
+constant-time guarantee or secret erasure.
 
-## At a glance
+## What passed
 
-- **The latest recorded gate** passed `success`, `deny` and `lost_reply` at rattle-cat
-  `4104c40` on 21 December 2026. Checked code crossed 28/28, 19/19 and 22/22 required items.
-  The tested adapter observed both socket items in every case. External checks passed 5/5,
-  3/3 and 4/4. The evidence uses schema v3 and PROFILE revision 7. The merge to `main`
-  included two more documentation commits in rattle-cat. The gate did not run at that head
-  (`7bac3af`) or against every [merged library revision](docs/STATUS.md#merged-revisions).
-- **End-to-end safety.** T5, T5-deny and T5-lost are reviewed paper arguments conditional
-  on R-TLS-HIST and R-APP. T5-deny also assumes R-POLICY. The
-  [frozen theorem](docs/THEOREM.md#the-theorems) gives the status at the final reviews.
-  The latest gate still reports I-1, I-2 and I-4 through I-7 as **Tested only**.
-- **What changed.** The dispatcher proves policy preservation for each `Ca`, the certificate
-  reply for an authenticated request and the history from a finalize event to the commit.
-  The adapter computes four HTTPS observations with proved contracts. Linking each recorded
-  request to its authentication and the HTTP exchange to the TLS connection remains open.
-  [Proposed revisions](docs/PROPOSALS.md) separate those obligations from the proved parts.
-- **Proved, per library.** Each repository has a proved driver and a claims table whose statuses
-  are Proved, Proved given named hypotheses, Reviewed, Tested only and Open. In `shared/`, the
-  wrappers' log equations, the demonstrator's two-sided `accept` contract and the DNS-name check
-  are **Proved**; ML-DSA's own behaviour (H-MLDSA-\*) is **Tested only**, and the
-  wrapper-to-primitive bridges (H-WRAP-\*) are **Reviewed**, with one later refactor that no
-  review has recorded a verdict on ([shared/README.md](shared/README.md#claims)).
-- **Progress is tested, not proved.** The theorems are safety statements.
-- **A declared test subset.** One TLS suite, group and signature scheme; simulated challenge
-  validation; no revocation. The 27 deviations from the standards are listed in
-  [docs/PROFILE.md](docs/PROFILE.md#deviations-from-the-standards).
-- **Review record.** Astra 6.3 (GPT-6.3) reviewed the design, the plans, the libraries and the
-  composition. The two final reviews, the re-review and the final consistency check found "Does
-  not conform". The final check rated the three remaining findings "Partly". Neither published
-  gate has been reviewed. Verdicts and dispositions are in [docs/REVIEWS.md](docs/REVIEWS.md).
+The [CAT gate](https://github.com/mikekelly/rattle-cat/blob/7a950787720672963852f5cff30d10b5f2831150/MODULE.bazel)
+used the published ML-DSA verification and TLS handshake input proofs. The launcher
+checked the build manifest, the two executables and the evidence from each run.
+The two socket observations in each case come from tested adapter code.
+
+| Scenario | Checked items | Socket observations | OpenSSL checks |
+|---|---:|---:|---:|
+| Certificate issued and used for `GET /health` | 28/28 | 2/2 | 5/5 |
+| Issuance denied | 19/19 | 2/2 | 3/3 |
+| Finalize reply lost | 22/22 | 2/2 | 4/4 |
+
+## What remains open
+
+The [composition theorem](docs/THEOREM.md) still depends on linking the TLS
+handshake records to the transcript and keys, associating the authenticated bytes
+with the right HTTP exchange, and preserving the launched CA policy across the
+driver loop. The dispatcher proves policy preservation within a single `Ca`.
+The [evidence record](docs/STATUS.md) distinguishes those obligations from the
+four HTTPS observations now computed by checked functions.
+
+ML-DSA-65 and ML-DSA-87 verification are proved against a bounded specification.
+Key generation and signing remain tested at the top level. Progress also relies
+on tests. The [profile](docs/PROFILE.md#deviations-from-the-standards) covers a
+single TLS suite and group, simulated challenge validation and no revocation.
+
+**Review history.** The December 20–21 independent reviews returned “Does not
+conform” for the revisions they examined. The [review record](docs/REVIEWS.md)
+and [change rulings](docs/WORKSTREAMS.md) trace the findings and fixes.
+A passing gate alone cannot establish programme-wide conformance.
 
 ## Repositories
 
@@ -67,23 +65,24 @@ anything here.**
 | [rattle-http1](https://github.com/mikekelly/rattle-http1) | E | The HTTP/1.1 twin, and the request and response engines |
 | rattle-http (this repository) | programme, F | The frozen documents and the shared crate |
 
-[Programme status](docs/STATUS.md) distinguishes the final reviews' revisions (the *final
-pins*), the first published gate at `c8eff20`, the later gate at `4104c40` and the merged
-revisions of each library.
+[Programme status](docs/STATUS.md) records the exact revisions behind the reviews,
+the published gates and the current proof claims.
 
 ## Quick start
 
 This repository's only code is the shared crate and its demonstrator. To run the whole
 scenario, go to [rattle-cat](https://github.com/mikekelly/rattle-cat).
 
-**For rattle-cat's gate, check out the pinned commit, not `main`.** The acceptance launcher reads
-`docs/PROFILE.md` from a rattle-http checkout beside rattle-cat, and refuses to start unless that
-checkout is at exactly the `rattle_http_shared` pin,
-`bfbd2d467a771b83264cb9a32ebc3b33198af12c`, with PROFILE.md unmodified. This repository's `main`
-has moved past `bfbd2d4` with commits that leave PROFILE.md unchanged (documentation, comments
-and `tools/slice-lock`), so clone it next to rattle-cat and run
-`git -C rattle-http checkout --detach bfbd2d467a771b83264cb9a32ebc3b33198af12c`
-([docs/STATUS.md](docs/STATUS.md#the-profilemd-checkout-for-the-gate)).
+**For the CAT gate**, the launcher reads PROFILE revision 7 from a sibling
+rattle-http checkout at the exact `rattle_http_shared` pin. For CAT `7a95078`,
+use a separate clone beside rattle-cat and run
+
+```sh
+git -C rattle-http checkout --detach db9a61c1eaf11a0dce33649e9496be0790ca571a
+```
+
+See [the checkout instructions](docs/STATUS.md#the-profilemd-checkout-for-the-gate)
+for older runs. Read the latest review and proof records on `main`.
 
 **Prerequisites.** x86-64 Linux, Bazel (the version in `shared/.bazelversion`), Python 3, and a
 checkout of [Rattle](https://github.com/anthropics/rattle) at commit
@@ -117,13 +116,13 @@ A suggested reading order:
 | 3 | [docs/INTERFACES.md](docs/INTERFACES.md) | I0 shared types; I1 signing and verification through a runtime `CryptoLog`, with the three obligations at each crypto boundary; I2 PKI (`ValidatedPeer`); I3 sans-IO engines; I4 ACME model, the five issuance counters and history invariants H1–H12; I5 evidence (schema v3 since CR-10) |
 | 4 | [docs/ACME.md](docs/ACME.md) | Retry and refusal semantics, failure injection points, and newOrder's non-idempotence |
 | 5 | [shared/README.md](shared/README.md) | The I1 crate `rattle_http_shared`: its claims table, the I1 demonstrator and its last result. Its proofs and planted bugs are in [shared/docs/PROOFS.md](shared/docs/PROOFS.md), and its specification review in [shared/docs/SPEC-REVIEW.md](shared/docs/SPEC-REVIEW.md). |
-| 6 | [docs/STATUS.md](docs/STATUS.md) | Both gates, merged revisions, review history, the PROFILE.md checkout the gate needs and the list of rulings CR-1–CR-12 |
+| 6 | [docs/STATUS.md](docs/STATUS.md) | Gate results, merged revisions, review history, the PROFILE.md checkout and rulings CR-1–CR-13 |
 | 7 | [docs/REVIEWS.md](docs/REVIEWS.md) | Independent reviews of this package and their dispositions, including the final reviews |
 | 8 | [docs/WORKSTREAMS.md](docs/WORKSTREAMS.md) | Workstreams A, B, C, D1, D2, E and F: scope, milestones, exit criteria, waves and briefs. Change rulings are at the top. |
 | 9 | [docs/CONVENTIONS.md](docs/CONVENTIONS.md) | Repositories, Bazel modules and the pin set, proved drivers, claims tables, planted bugs, build rules, Astra reviews, and the change procedure |
 | 10 | [docs/MANIFEST.md](docs/MANIFEST.md) | Donors, pins, licences, and what may be copied where |
 | 11 | [docs/DECISIONS.md](docs/DECISIONS.md) | The decisions taken on Wave 0's open questions |
-| 12 | [docs/PROPOSALS.md](docs/PROPOSALS.md) | CR-13 (a) and (b) pending ratification, proposed status changes and remaining work |
+| 12 | [docs/PROPOSALS.md](docs/PROPOSALS.md) | CR-13 decisions, evidence and remaining work |
 
 The documents are the programme's working records, frozen under a change procedure
 ([docs/CONVENTIONS.md](docs/CONVENTIONS.md#changing-a-frozen-document)). For publication, file
