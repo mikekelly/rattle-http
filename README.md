@@ -27,7 +27,8 @@ This is research code. It has no security audit, constant-time guarantee or secr
 ## What passed
 
 The [CAT gate](docs/STATUS.md#latest-recorded-gate)
-used the TLS completion, HTTP stream and ML-DSA KeyGen proofs. The launcher
+used the two TLS flight proofs, the HTTPS connection histories and the
+ML-DSA exact signing result. The launcher
 checked the build manifest, the two executables and the evidence from each run.
 The two socket observations in each case come from tested adapter code.
 
@@ -37,25 +38,25 @@ The two socket observations in each case come from tested adapter code.
 | Issuance denied | 19/19 | 2/2 | 3/3 |
 | Finalize reply lost | 22/22 | 2/2 | 4/4 |
 
+The [provider proofs](docs/STATUS.md#provider-proofs-on-23-december) link the
+handshake messages received and the records generated locally to one completion
+for both TLS roles. CAT's owners keep the history through later traffic. The
+paired HTTP proof derives plaintext delivery from matched epochs and framed
+ciphertext delivery, including a final protected close.
+
+For ML-DSA-65 and ML-DSA-87, a generated signing key always passes the key
+check. Given a valid expanded key and a context of at most 255 bytes, the
+signer returns the first accepted FIPS 204 twin candidate within 814 attempts
+or reports exhaustion. The twin can continue beyond that bound.
+
 ## What remains open
 
-The [provider proofs](docs/STATUS.md#provider-proofs-on-23-december) cover both
-roles. Under the TLS step contracts, the received handshake messages match the
-transcript and secrets at completion. CAT now proves the order of application
-bytes within each input batch. Its paired exchange theorem assumes the histories,
-successful encodings, HTTP invariants and prefix delivery of acknowledged bytes
-in both directions.
-
-The [composition theorem](docs/THEOREM.md) still requires linking those runs and
-byte streams to each actual connection and its application exchange. TLS also
-has to account for the queued outbound handshake records. The dispatcher proves
-policy preservation within a single `Ca`. Preserving the launched CA policy
-across the driver loop remains open.
-
-ML-DSA-65 and ML-DSA-87 key generation and verification are proved against the
-bounded FIPS 204 specification. Signing terminates and enforces the key policy,
-but the proof still leaves the choice of candidate open. Whether a run makes
-progress is also tested. The [profile](docs/PROFILE.md#deviations-from-the-standards) covers a
+The [composition theorem](docs/THEOREM.md) still requires the live driver
+to establish the scheduling and transport premises on the same connection
+and link the response to the application. The exact TLS step refinement
+remains open. The dispatcher preserves policy within one `Ca`. Reuse of that
+same instance throughout the driver loop rests on inspection. Progress is
+tested. The [profile](docs/PROFILE.md#deviations-from-the-standards) covers a
 single TLS suite and group, simulated challenge validation and no revocation.
 
 **Review history.** The December 20–21 reviews returned “Does not conform”
@@ -85,7 +86,7 @@ This repository's only code is the shared crate and its demonstrator. To run the
 scenario, go to [rattle-cat](https://github.com/mikekelly/rattle-cat).
 
 **For the CAT gate**, the launcher reads PROFILE revision 7 from a sibling
-rattle-http checkout at the exact `rattle_http_shared` pin. For CAT `99b1144`,
+rattle-http checkout at the exact `rattle_http_shared` pin. For CAT `b16d102`,
 use a separate clone beside rattle-cat and run
 
 ```sh

@@ -3,7 +3,7 @@
 ## Status
 
 **23 December 2026.** The current command gate passed all three scenarios
-with the published [CAT pin set](https://github.com/mikekelly/rattle-cat/blob/99b114483035a9befa37219cd295e7624d93c6e8/MODULE.bazel).
+with the published [CAT pin set](https://github.com/mikekelly/rattle-cat/blob/b16d10291760a6725951e493ef09ba11063e9b4c/MODULE.bazel).
 The [review record](REVIEWS.md) identifies which revisions the independent
 reviews examined. The [CR-13 decisions](PROPOSALS.md) align the HTTPS and TLS
 observations with the gate. The [composition theorem](THEOREM.md) keeps the
@@ -16,8 +16,14 @@ the December 21 consistency check. Programme-wide conformance remains open.
 
 ## Latest recorded gate
 
-On 23 December the launcher exited 0 at 09:32 UTC at rattle-cat
-[`99b1144`](https://github.com/mikekelly/rattle-cat/commit/99b114483035a9befa37219cd295e7624d93c6e8).
+The launcher passed at 14:04 UTC on 23 December at rattle-cat
+[`b16d102`](https://github.com/mikekelly/rattle-cat/commit/b16d10291760a6725951e493ef09ba11063e9b4c)
+and again at 14:06 UTC at [`41515eb`](https://github.com/mikekelly/rattle-cat/commit/41515eba242293ef4f282b914906dfc4054cb799)
+after the evidence notes were added. Both gates used TLS `567e629`, HTTP/1.1
+`4f92740` and ML-DSA `5e0d88b`. The two local archives are
+`2026-12-23T140431Z` and `2026-12-23T140643Z`. The executable hashes and
+counts matched. All six records passed the v3 validator.
+
 The build manifest attested both drivers. The launcher used the command provider
 and required integration. The evidence uses schema v3 and PROFILE revision 7.
 
@@ -36,9 +42,21 @@ is unchanged since `c8eff20`. I-1, I-2 and I-4 through I-7 still carry `tested_o
 T5, T5-deny and T5-lost still assume R-TLS-HIST and R-APP, with R-POLICY also on T5-deny
 and I-D.
 
-The [build and test record](https://github.com/mikekelly/rattle-cat/blob/0acbd2ca2434a641944081a0e81ca3e8ae558b2f/docs/HANDOFF.md)
-covers the three provider revisions below. The CA and enrolment client used the
-new adapter and the ML-DSA sampler bound. The local archive is
+The [test record](https://github.com/mikekelly/rattle-cat/blob/41515eba242293ef4f282b914906dfc4054cb799/docs/HANDOFF.md)
+also reports 16 HTTPS checks, 173 harness tests, 100 matching mutation
+patches and eleven rejected connection-history mutations.
+
+| Executable | SHA-256 |
+|---|---|
+| `ca` | `ed0809eb9aa4f39e0e13c7d0259ef790565405582c56837b24ac448d0e085b98` |
+| `enroll` | `7056b69357531581326faf78ecc48693ee9495bf1504131472822f19d3a77279` |
+
+## Earlier gates on 23 December
+
+The 09:32 UTC gate at [`99b1144`](https://github.com/mikekelly/rattle-cat/commit/99b114483035a9befa37219cd295e7624d93c6e8)
+and its documentation rerun passed the same three cases. The earlier
+[build and test record](https://github.com/mikekelly/rattle-cat/blob/0acbd2ca2434a641944081a0e81ca3e8ae558b2f/docs/HANDOFF.md)
+covers the input proof, HTTP/1.1 streams and ML-DSA KeyGen. The local archive is
 `2026-12-23T093223Z`. The gate ran again at 09:37 UTC on
 [`0acbd2c`](https://github.com/mikekelly/rattle-cat/commit/0acbd2ca2434a641944081a0e81ca3e8ae558b2f)
 after the documentation update. The rerun (`2026-12-23T093713Z`) had the same
@@ -48,8 +66,6 @@ counts and executable hashes. All six evidence records passed the v3 validator.
 |---|---|
 | `ca` | `5eccb5a8e50f05eed6cca1bccee3d1af036982ca673eb9cd926ccef4395bb85c` |
 | `enroll` | `bfd529a311125938171c6fbd51e7c9affe0ed2ffb3d51bb52c5f98e1a33c43f2` |
-
-## Earlier gates on 23 December
 
 The 06:12 UTC gate at [`7a95078`](https://github.com/mikekelly/rattle-cat/commit/7a950787720672963852f5cff30d10b5f2831150)
 passed the same three cases with the same counts and earlier executable hashes.
@@ -85,7 +101,8 @@ had the same counts with different executables. Its 13:32 UTC run used TLS
 
 ## Provider proofs on 23 December
 
-These revisions followed the gate at CAT `7a95078` and were used at `99b1144`. R-TLS-HIST and R-APP
+The earlier gate at `99b1144` used TLS `0d2f9d0` and ML-DSA `4bba3e0`.
+The later gate at `b16d102` uses the stronger results below. R-TLS-HIST and R-APP
 remain open under the [composition theorem](THEOREM.md).
 
 **TLS.** At [`0d2f9d0`](https://github.com/mikekelly/rattle-tls/blob/0d2f9d09ba5c476b54324fcb0685ec69680bab20/docs/CLAIMS.md),
@@ -97,11 +114,12 @@ accounts for the received handshake content of the consumed records and the
 transcript extension. The single completion uses that same decomposition for
 its facts, log and secrets. The reassembler is empty at completion.
 
-R-TLS-HIST still needs the adapter to establish such a run for each concrete
-client connection. The record split, flags and key resets remain existential.
-The local transcript entries still need to match the outbound
-handshake records queued in order under the right epochs. An exact functional
-twin of `step` also remains open.
+At [`567e629`](https://github.com/mikekelly/rattle-tls/blob/567e6298e11c144d9b6435052f9f78b94fbc1026/docs/CLAIMS.md),
+`flight-history` also matches the ordered outbound handshake records and
+write epochs to that same witness. The prefixes acknowledged by the transport
+followed by the queue at completion give the generated bytes. The transcript
+and log retain the witness through later operations, even retirement.
+The full functional refinement of `step` remains open.
 
 **HTTP/1.1.** At [`4f92740`](https://github.com/mikekelly/rattle-http1/blob/4f9274000793f3510a10e2b1c306f7c9340f4b89/docs/CLAIMS.md),
 under the read invariants, a parse decision leaves the unconsumed part of the
@@ -121,19 +139,27 @@ TLS histories, routing, HTTP invariants and peer prefix conditions,
 `opened-exchange` identifies the plaintexts of both record sequences with
 the request and response serializations for a completed exchange.
 
-For R-APP the adapter must preserve the invariants through the connection loop,
-match ordered TLS `AppData` and accepted sends to HTTP input and output on that
-same connection, and link the request and chosen response to the application.
-The client stream starts at submit, so earlier bytes need separate accounting.
+The [connection history](https://github.com/mikekelly/rattle-cat/blob/b16d10291760a6725951e493ef09ba11063e9b4c/docs/PROOFS.md#f1-eleventh-round-connection-history)
+at `b16d102` now starts at construction for both TLS owners. When the completing
+snapshot is running with writes open, the flight proof and later record reads
+share one trace. Checked buffer calls keep the exact unconsumed suffix.
+`peer-exchange` derives the HTTP plaintext prefixes given matched epochs,
+aligned complete records and ciphertext delivery. It allows a final protected
+`close_notify` in the same input. R-APP still needs the actual driver's event
+order, application dispatch and response selection, and the proof that these
+transport conditions hold for both peers. The client read interval starts at
+submission.
 
 **ML-DSA.** At [`4bba3e0`](https://github.com/mikekelly/rattle-mldsa/blob/4bba3e01f55173e9b1780b80059f7ec7afe050ac/docs/CLAIMS.md),
 both public key generators produce both outputs of the bounded FIPS 204 twin
 for every 32-byte seed. RejBoundedPoly stops after 2^64 bytes per polynomial.
-Signing from a seed or an expanded key now terminates, enforces the context
-and key checks, zeros output on error and constrains the response norm and
-binary hint weight on success. Equality with the twin's first accepted
-candidate remains open. The signing loop stops after 814 attempts. The
-library build and its tests do not discharge the wrapper hypotheses.
+The [signing proof](https://github.com/mikekelly/rattle-mldsa/blob/5e0d88b5c39bbae434aeb791908c11a0920e0ad0/docs/CLAIMS.md)
+at `5e0d88b` covers both signing paths. All generated signing keys pass the
+expanded-key check. For keys and contexts that pass the checks, the output
+agrees byte for byte with the first accepted candidate within 814 attempts.
+If those attempts all fail the proof identifies the exact continuation in
+the twin. Neither signing success within that limit nor the wrapper hypotheses
+follow from the library contracts alone.
 
 ## Merged revisions
 
@@ -233,7 +259,7 @@ The acceptance launcher reads PROFILE.md's revision from a rattle-http checkout 
 (`../rattle-http`), and refuses to start the drivers (`profile_not_at_the_pinned_commit`) unless
 that checkout's `HEAD` matches the root's `rattle_http_shared` pin with
 `docs/PROFILE.md` unmodified. Use a separate sibling for the gate and keep the
-current records on `main`. For CAT `99b1144` and `7a95078`, use the following commands in the
+current records on `main`. For CAT `b16d102`, `99b1144` and `7a95078`, use the following commands in the
 directory containing rattle-cat.
 
 ```sh
