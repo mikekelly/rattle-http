@@ -1,14 +1,15 @@
-# Proposed changes after the 21 December merge
+# Change decisions after the 21 December merge
 
-**Pending ratification.** The last ruling is [CR-12](STATUS.md#change-rulings). This note
-compares [the recorded gate and the merged revisions](STATUS.md#merged-revisions) with
-[THEOREM.md](THEOREM.md) and [INTERFACES.md](INTERFACES.md). It leaves the frozen documents,
-the schema and the claims emitted by rattle-cat unchanged.
+**23 December 2026.** [WORKSTREAMS.md](WORKSTREAMS.md) records the decision on
+CR-13 and the accompanying evidence update. [STATUS.md](STATUS.md) distinguishes
+the gate revisions. The schema, case requirements, claims matrix and run-level
+hypotheses are unchanged.
 
 ## CR-13
 
-Two implementation choices in rattle-cat `4104c40` already carry this name. The proposal is
-limited to those choices. Neither would promote a composition claim.
+Both parts apply to the existing implementation at rattle-cat `4104c40` and its
+successors. The [interface](INTERFACES.md) and [theorem](THEOREM.md) now reflect
+the following limits.
 
 **(a) HTTPS observations.** In INTERFACES I5, “The emitter's contract”, and THEOREM,
 “Boundaries and scenario coverage”, allow an item to leave `ADAPTER_ITEMS` only when a
@@ -19,7 +20,7 @@ give the following implications on success.
 
 | Item | Function | What success establishes |
 |---|---|---|
-| `ca:http_server`, `enroll:http_server_origin` | `ServerWrite::responded` | The admitted bytes complete the dispatched request, the server is closed and TLS accepted the complete response queue, exactly the intended serialization. |
+| `ca:http_server`, `enroll:http_server_origin` | `ServerWrite::responded` | The admitted bytes complete a request of the dispatched method. The server is closed and TLS accepted the entire response queue, equal to the intended serialization. |
 | `enroll:http_client` | `ClientRead::answer` | TLS accepted the whole submitted request, the client is done and the parser reads this response from the admitted stream. |
 | `enroll:health` | `ClientRead::health` | The response also has status 200 and body `specs.HEALTH_BODY`. |
 
@@ -44,21 +45,24 @@ or `server` value.
 | `TransportEof` | `unknown` | `unknown` |
 
 The [case checks](https://github.com/mikekelly/rattle-cat/blob/4104c4095fab7d7ac1a542871b537671d584ccee/acceptance/cases.py)
-now allow a known side with an unknown category. The
-[v3 notes](https://github.com/mikekelly/rattle-cat/blob/4104c4095fab7d7ac1a542871b537671d584ccee/evidence/SCHEMA-V3.md)
-still describe the earlier checks and six adapter items. The JSON schema and its validator
+allow a known side with an unknown category. The
+[v3 notes](https://github.com/mikekelly/rattle-cat/blob/7a950787720672963852f5cff30d10b5f2831150/evidence/SCHEMA-V3.md)
+distinguish the original six adapter items from the current two. The JSON schema and its validator
 are unchanged. Encoding strings and assembling the record are tested. D2 gives the message's
 phase but cannot identify its exact refusal stage. Adding categories for local failures,
 peer alerts or transport EOF would require a separate decision and a new schema version.
 
 ## Proposed status changes
 
-Keep THEOREM's “final pins” as [the revisions the final reviews read](STATUS.md#revisions-the-reviews-read).
-Add a dated account of the stronger contracts below. The proposed status changes apply only
-at the stated scope. Keep the existing run-level labels for I-5 and I-6 until the stronger
-statements and their scope are agreed separately from CR-13 (a) and (b).
+The proposals below document the 21 December baseline. The evidence update
+records the new component results at their stated scope. It retains the full
+implication labels and assumptions. See [THEOREM.md](THEOREM.md) for the ruling
+and [the current pins](https://github.com/mikekelly/rattle-cat/blob/7a950787720672963852f5cff30d10b5f2831150/MODULE.bazel)
+for the two additional changes since this baseline. ML-DSA `eac8947` proves Verify
+against its bounded twin. TLS `5427985` accounts for handshake input over runs of
+the step contract. Neither result closes the end-to-end composition.
 
-### At the gate
+### At the gate on 21 December
 
 The [dispatcher contracts](https://github.com/mikekelly/rattle-cat/blob/4104c4095fab7d7ac1a542871b537671d584ccee/app/dispatch/src/lib.rt)
 and [A and F's handoff](https://github.com/mikekelly/rattle-cat/blob/7bac3af29dd147206498ecc2ccd4d36a6764db5d/docs/HANDOFF.md)
@@ -89,7 +93,7 @@ application byte counts modulo 2^64. E proves response completion, the loop lemm
 concrete connection. Keep I-8, I-D, I-L and all three T5 arguments conditional on
 R-TLS-HIST and R-APP, and I-9 conditional on R-TLS-HIST. Progress stays tested.
 
-### At the merged library revisions
+### At the merged library revisions on 21 December
 
 Use the [claims tables at the merged revisions](STATUS.md#merged-revisions) as sources.
 These results do not extend the gate to new pins.
@@ -127,13 +131,11 @@ Replace the blanket “tested only” description with sources and scope for eac
   **Reviewed** within that bound. The hybrid does not prove equality of the two secrets.
   Revisit the termination wording for these pins only. Progress still requires success.
 - **H-MLDSA-VERIFY, H-MLDSA-KEYGEN and H-MLDSA-SIGN.** Keep **Tested only** even at
-  `6982375`. The proved steps of Verify still need composition. Termination of the I1
+  `6982375`. This changed for Verify at `eac8947`. Termination of the I1
   wrappers and their callers remains open. C's `verify_jws` and `sign_jws` likewise cover
   calls that return. Keep the [wrapper bridges](../shared/README.md#claims) separate from
   primitive correctness.
 
-In CONVENTIONS, retain the 20 December pin set as history. Record SHA-256 on rattle-sha2's
-`main` since `917a2f2` and the gate's GitHub overrides, with only Rattle local. A move to
-new pins calls for a coordinated build and gate. If status revisions are approved, align
-the affected frozen sections, rattle-cat's claims table, matrix and emitter, and record
-acknowledgements under the [change procedure](CONVENTIONS.md#changing-a-frozen-document).
+[CONVENTIONS.md](CONVENTIONS.md#pin-set) keeps the 20 December pins for
+reproduction and identifies the published root overrides. Future changes remain
+subject to the [change procedure](CONVENTIONS.md#changing-a-frozen-document).

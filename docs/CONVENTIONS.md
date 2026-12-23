@@ -1,5 +1,8 @@
 # Conventions
 
+**CR-13, 23 December 2026.** The CAT pin set and manifest description below
+record the published build. The original development pins remain for reproduction.
+
 These apply to every workstream. Where a crypto repository's house style is cited, the model is
 `rattle-x25519mlkem768` and `rattle-composite-mldsa` (MODULE.bazel, drivers, claims tables,
 SPEC-REVIEW, PORTING), together with rattle-mldsa's README for the claims-table wording.
@@ -16,7 +19,7 @@ maintainer's decision.** (They have since been published under `github.com/mikek
 | `rattle-cat` | `rattle_cat` | A, F | `acme/` (A: model twin and transition), `app/` (F: binding, dispatcher, adapter, drivers `ca` and `enroll`), `evidence/` (I5), `acceptance/` (the harness), `fixtures/` |
 | `rattle-pki` | `rattle_pki` | B | DER and X.509 twin, PKCS#10, issuance, path validation, driver |
 | `rattle-jose` | `rattle_jose` | C | base64url and PEM, bounded JSON, JWK/AKP, thumbprint, JWS verify and sign, driver |
-| `rattle-sha2` (branch `sha256`, worktree `../rattle-sha2-sha256`) | `rattle_sha2` | C | one-shot SHA-256 from the HACL* source already in `third_party/libcrux`. It is **not** merged to `main` or published without the maintainer's decision. |
+| `rattle-sha2` | `rattle_sha2` | C | One-shot SHA-256 from the HACL* source in `third_party/libcrux`, published on `main` since `917a2f2`. |
 | `rattle-tls` | `rattle_tls` | D1, D2 | AES-256-GCM, key schedule, record (D1); messages, engines, driver (D2) |
 | `rattle-http1` | `rattle_http1` | E | HTTP/1.1 twin, request and response engines, driver |
 
@@ -56,19 +59,26 @@ build --repository_cache=<a shared download cache>
 build --jobs=<N>
 ```
 
-**Published siblings** come in by `git_override` at a pinned commit. **Unpublished siblings**
-(rattle-http/shared, rattle-pki, rattle-jose, rattle-tls, rattle-http1, and rattle-sha2's
-`sha256` worktree) come in by `local_path_override(path = "../rattle-…")` during development.
+**Published siblings** come in by `git_override` at a full commit. For local
+compatibility checks a developer may substitute a clean sibling revision. Use the
+published overrides for the attested build. Only the Rattle toolchain is local.
 
 - **The root restates every override.** Only the root module's overrides count, so the root repeats the overrides of its whole transitive graph, with one revision per module (pattern: `ratgnix/MODULE.bazel:31–63`).
 - **Reconciling revisions.** The root reconciles diverging revisions. A comment states why the chosen revision is safe, for example "differs only in docs".
-- **Building a consumer against a sibling.** Build against a commit of that sibling, never against a sibling with uncommitted changes. The evidence `run.pins` records the sibling's commit and its `git status` (clean or dirty), and an integration case refuses a dirty pin.
+- **Building a consumer against a sibling.** Use a fixed, clean revision. In the gate,
+  `run.pins` lists module names and git commits. The manifest binds remotes and fetched
+  source digests. The launcher checks the sibling PROFILE.md against the shared pin.
 
 ### Pin set
 
-This is the programme-wide pin set of 20 December 2026. It is the set that `rattle-tls` and
-ratgnix already use. Each code directory was checked to be identical to its repository's
-published `main`, which is newer only by documentation commits.
+The current phase-1 root is [rattle-cat at `7a95078`](https://github.com/mikekelly/rattle-cat/blob/7a950787720672963852f5cff30d10b5f2831150/MODULE.bazel).
+That file supplies the full commits for all eleven libraries. It takes the 21 December
+merge revisions with two updates, rattle-tls `5427985` and rattle-mldsa `eac8947`.
+The shared crate and PROFILE revision 7 come from `db9a61c`. The root's overrides
+take precedence over those in any library's standalone build.
+
+**Historical development pins, 20 December 2026.** The following table compares
+the pins used by rattle-tls and ratgnix with each repository's main at that time.
 
 | Module | Commit | Code-identical to `main` |
 |---|---|---|

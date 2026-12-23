@@ -1,5 +1,9 @@
 # Frozen interfaces I0–I5
 
+**23 December 2026. CR-13 (a) and (b) applied.** I5 records the four checked HTTPS
+observations and TLS failure origins within schema v3. Separately, I2 records the
+issuer-key premise of `assemble` and the scope of the PKI contracts at `c397699`.
+
 **Frozen by Wave 0, 20 December 2026, revision 3; W0-D2-1 and the change rulings CR-1 applied** (CR-1, WORKSTREAMS.md: I1 log ids, entropy failure and KeyGen roles; I2 fallible preparation, `CsrError`, issuer binding and `issue_by_*`; I3 HTTP error responses; I4 `sign_actions`. I3 TLS client (3) reads "admitted" plaintexts; `LOG_LIMIT` prose; I2 `validate_server` log framing and `LogFull`, below). **CR-9 applied** after the final reviews: I2 preparation as built, `assemble`'s scope and `issue_by_*`'s two-sided binding (rattle-pki `1b15d58`); I4 and F's signer. **CR-10 applied** after the re-review: what F proves of authentication refusals, and I5 schema v3. **CR-11 applied:** I5's success observations split into proved and tested only; schema v3's profile revision. Revision 2 followed Astra's Wave 0 review
 (REVIEWS.md, W0-R1). Revision 3 followed its re-review (W0-R2) and adds four things:
 
@@ -226,6 +230,11 @@ REVIEWS.md.
 There are four contracts: CSR building and verification, certificate preparation and assembly,
 path validation, and enrollment checks.
 
+**Scope at [rattle-pki `c397699`](https://github.com/mikekelly/rattle-pki/blob/c397699e8e8e5fb0b684b622d5660b69b40fd33e/docs/CLAIMS.md).**
+The contracts of `build_csr`, `verify_csr`, `issue_by_root`, `issue_by_intermediate`
+and `validate_server` hold for calls that return. Callers must tie the log entries to
+the current operation.
+
 - **Construction.** Result types have private constructors. Each carries **runtime** copies of
   what it was built from (DER bytes, keys, log indices) and ghost *invariant* fields, which are
   proved at construction.
@@ -260,6 +269,7 @@ never reported as `BadSignature`: `LogFull` maps to `serverInternal`.
 
 ```rust
 pub struct PreparedCertificate { tbs: Vec<u8>, issuer: IssuerId, serial: Serial, subject_public: PublicKey,
+                                 issuer_public: Public87, role: u8,
                                  ghost ok: { tbs ≡ specs.x509.encode_tbs (model …) } }
 pub fn prepare_root(pub87: &Public87, run_id, serial: SerialAlloc, now) -> Result<PreparedCertificate, IssueError>
 pub fn prepare_intermediate(root: &IssuerInfo, pub87: &Public87, run_id, serial: SerialAlloc, now) -> Result<PreparedCertificate, IssueError>
@@ -273,6 +283,7 @@ pub struct IssuedCertificate { der: Vec<u8>, prepared: PreparedCertificate, sig_
 pub fn assemble(log: &CryptoLog, p: PreparedCertificate, sig: &Sig87, sig_entry: usize, issuer_public: &Public87, issuer: u64)
     -> IssuedCertificate
   requires { log[sig_entry] ≡ Entry(Sign, CertIssue, issuer_public, p.tbs, sig.now, true) × p.issuer ≡ issuer }
+  requires bound { p.issuer_public ≡ issuer_public.now }
   ensures  { result.der ≡ specs.x509.encode_cert p.tbs alg87 sig.now }
 pub fn issue_by_root(log: &mut CryptoLog, k: &RootKey, p: PreparedCertificate, issuer: u64, rnd: Rnd32)
     -> Result<IssuedCertificate, IssueRefusal>
@@ -298,10 +309,14 @@ fails, in the order given.
   refusal.
 - `IssuerInfo` carries the issuer's public key and role, with `key_id ≡ ski public`. Each
   preparation records its role and its issuer's key.
-- **`assemble`.** It requires the `ok` Sign/CertIssue entry under `issuer_public` over `p.tbs`
-  with `sig`, and `p.issuer ≡ issuer`. It never refuses. It does not relate `issuer_public` to
-  the preparation's recorded key or role: key and role binding belong only to `issue_by_*`
-  (CR-5).
+- **At `c397699`.** Successful `prepare_root`, `prepare_intermediate`, `prepare_leaf_tbs`
+  and `prepare_leaf` also give `serial8`. The serial is positive, below 2⁶³ and encodes
+  in at most eight octets.
+- **`assemble` at `c397699`.** This total function requires the `ok` Sign/CertIssue
+  entry under `issuer_public` over `p.tbs` with `sig`, and `p.issuer ≡ issuer`. The caller
+  must also establish that the preparation's recorded issuer key equals `issuer_public`
+  (`bound`). The result retains that key and the 4,627-octet signature. Only
+  `issue_by_*` checks the role.
 - **`issue_by_*`.** Each makes one `sign_tbs_*` call and the assembly, with the exact log
   suffix, and requires `same_issuer` (`p.issuer ≡ issuer`).
   - It refuses with `Binding` **exactly** on a key or role mismatch (`ensures mismatch`:
@@ -338,12 +353,15 @@ pub fn validate_server(log: &mut CryptoLog, anchor: &TrustAnchor, chain: &[&[u8]
     × p.anchor ≡ sha384 (anchor.spki) × p.leaf_validity ≡ specs.x509.validity chain[0]
     × log.new[p.entries.0] ≡ Entry(Verify, CertIssue, anchor.key, tbs_span chain[1], sig chain[1], true)
     × log.new[p.entries.1] ≡ Entry(Verify, CertIssue, spki_key87 chain[1], tbs_span chain[0], sig chain[0], true) }
-  ensures { completeness: for every chain from prepare_leaf and prepare_intermediate + assemble under the anchor's
-            root, with now inside both validities and expected among the leaf names → Ok, given the log's
-            Verify entries are ok (the issuance-to-validation round trip) }
+  ensures { completeness: for an issued chain under the producer contracts and its root anchor,
+            at the leaf's name, within both validities, with two free log slots →
+            Ok with both Verify entries ok, or BadSignature at the first failed verification }
 pub fn check_enrolled(p: &ValidatedPeer, expected_der: &[u8], expected_public: &Public65) -> bool
   ensures { result ≡ true ↔ p.leaf_der ≡ expected_der.now × p.leaf_public ≡ expected_public.now }
 ```
+
+`round-trip-producers` at `c397699` gives this completeness result for the issued
+chain and anchor. Successful signing alone does not establish successful verification.
 
 **`specs.path.Valid`** fixes the following. The anchor is provisioned by name and key.
 
@@ -678,17 +696,52 @@ validator are in `rattle-cat/evidence/`. The launcher that produces integration 
 
 **The emitter's contract (F).**
 
-- **Proved.** Each observation record is computed by a proved function. Each `*_sha256` is
-  the SHA-256 of the named public object's bytes at the named point, and each counter is read
-  from model state.
-- **Success observations, split (CR-11).** Proved: the dispatcher's observations
-  (`authenticated`, `csr_verified`, the transitions, signer runs and leaves), per `dispatch`'s
-  ensures. Tested only: the six HTTPS and socket items `ca:socket`, `enroll:socket`,
-  `ca:http_server`, `enroll:http_client`, `enroll:http_server_origin` and `enroll:health`. They
-  are observed by tested adapter code (`crossed_by: tested_adapter`), and proving them is
-  **Open**. The other items are `crossed_by: checked` (reported by the owning, attested
-  process); this contract claims no more for them.
+- **Proved observations.** Each `*_sha256` is the SHA-256 of the named public object's
+  bytes at the named point, and each counter is read from model state. The contract of
+  `dispatch` covers `authenticated`, `csr_verified`, the transitions, signer runs and leaves.
+- **Success observations (CR-11, CR-13 (a)).** An item may leave `ADAPTER_ITEMS` only
+  when a proved function computes the observation and its contract states what it means.
+  The [case definitions](https://github.com/mikekelly/rattle-cat/blob/c5195f3aae03453b0de5c937113f72330e9b7864/acceptance/cases.py)
+  keep the required items per case unchanged. For items reported by the owning, attested
+  process, the launcher sets `crossed_by: tested_adapter` for `ca:socket` and `enroll:socket`
+  and `crossed_by: checked` for all others. Proof of the socket observations remains
+  **Open**. The label `checked` alone attests only to the owner's report.
 - **Reviewed and tested.** The final serialization and the write to the run directory. Driver
   output has no Rattle contract (THEOREM.md).
 - **Live runs.** They never write seeds, `rnd` or entropy anywhere. Only fixture runs may name
   their public fixture seed.
+
+**HTTPS observations (CR-13 (a)).** Four items meet the rule above. F's
+[adapter contracts](https://github.com/mikekelly/rattle-cat/blob/c5195f3aae03453b0de5c937113f72330e9b7864/app/https/src/lib.rt)
+use E's HTTP results and D2's TLS interface.
+
+| Item | Function | What success establishes |
+|---|---|---|
+| `ca:http_server`, `enroll:http_server_origin` | `ServerWrite::responded` | The admitted bytes complete a request of the dispatched method. The HTTP server is closed and TLS accepted the complete response queue, exactly the intended serialization. |
+| `enroll:http_client` | `ClientRead::answer` | TLS accepted the whole submitted encoding of a request with the client's method and authority. The HTTP client is done and the parser reads the returned response from the admitted stream. |
+| `enroll:health` | `ClientRead::health` | The same client guarantees hold and the response has status 200 and body `specs.HEALTH_BODY`. |
+
+[`Completes` and `Submitted`](https://github.com/mikekelly/rattle-cat/blob/c5195f3aae03453b0de5c937113f72330e9b7864/app/https/specs/Model.antt)
+each quantify over a request. Neither identifies a particular application operation.
+Transcription by `conn.rs` and the drivers, event order and the link to that
+connection's authenticated bytes still rely on tests.
+
+**TLS failure origin (CR-13 (b)).** F uses the proved `failure_view` to map D2's
+`Client::failure` or `Server::failure` and the presence of a validation error to
+existing v3 values. Observer and peer each denote the corresponding `client` or
+`server`. An alert number alone cannot identify the origin.
+
+| Origin | `failures[].decided_by` | `failures[].category` |
+|---|---|---|
+| `RefusedRecord` | observer | `record` |
+| `RefusedHandshake` | observer | `handshake_message` |
+| `RefusedMessage` with `validation_error` | observer | `certificate` |
+| Other `RefusedMessage` or `Local` | observer | `unknown` |
+| `PeerAlert` | peer | `unknown` |
+| `TransportEof` | `unknown` | `unknown` |
+
+The cases allow a known side with an unknown category. D2 gives the message's phase
+without identifying its exact refusal stage. Encoding strings and assembling the
+record remain tested. Adding categories for local failures, peer alerts or transport
+EOF would require a separate ruling and a new schema version. CR-13 leaves the schema,
+validator and composition claims unchanged.

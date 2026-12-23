@@ -10,24 +10,31 @@ CONVENTIONS.
 
 Newest first. Each entry names the document, the section, and the workstreams that must act.
 
-**CR-13 proposal (23 Dec 2026, pending ratification).** F's gate at rattle-cat `4104c40`
-uses two changes since CR-11. The [proposal and evidence](PROPOSALS.md#cr-13) cover only
-these changes. CR-12 remains the last ruling.
+**CR-13 (23 December 2026).** The programme coordinator accepts the two
+[proposed corrections](PROPOSALS.md#cr-13) to the evidence description. These
+document behaviour already present at rattle-cat `4104c40`. They preserve the
+schema, required items, emitted hypotheses and implication labels.
 
-1. **(a) INTERFACES.md I5 and THEOREM.md “Boundaries and scenario coverage” (F, E, D2).**
-   Allow the four HTTPS items to count as checked because proved functions now compute
-   their observations under functional contracts. Keep both socket items with the tested
-   adapter.
-2. **(b) INTERFACES.md I5, failure records (F, D2).** Use D2's proved failure origin within
-   schema v3's existing values, including a known endpoint with an unknown category.
+1. **(a) INTERFACES I5 and THEOREM, “Boundaries and scenario coverage” (F, E, D2).**
+   A checked HTTPS observation requires a proved function stating its meaning and
+   an attested owner. Four local observations meet that condition. Both sockets
+   remain tested. Transcription, ordering and the correspondence between TLS and
+   HTTP on the same connection remain separate obligations.
+2. **(b) INTERFACES I5, failure records (F, D2).** Use D2's proved failure origin
+   within v3's existing values, including a known endpoint with an unknown category.
+   More detailed failure categories would require a separate schema decision.
 
-[Status revisions](PROPOSALS.md#proposed-status-changes) for THEOREM.md, INTERFACES.md I2
-and I4 and CONVENTIONS.md's pin set are proposed separately for A, B, C, D1, D2, E and F.
-No frozen text or schema has been changed for either proposal.
+**CR-13 evidence and pin update (23 December, A, B, C, D1, D2, E and F).**
+The same review of the [status proposals](PROPOSALS.md#proposed-status-changes)
+updates the evidence behind THEOREM's existing claims, states I2's issuer-key
+precondition and records the published root overrides in CONVENTIONS. The new
+CAT pin set takes TLS `5427985` and ML-DSA `eac8947` after compatibility builds
+at `e400506` and `aa21c53`. The current integration result must come from a fresh
+gate. PROFILE and the I5 schema stay unchanged. No I0, AKI, routing or schema
+expansion is decided here.
 
-**CR-3 notice (23 Dec 2026, B, C, D2 and F).** The only planned edit under `shared/` is
-to the README's “Last result” paragraph. It distinguishes the final reviews' revision from
-the later gate pin. No sources, tests or build inputs change.
+**CR-3 notice (23 Dec 2026, B, C, D2 and F).** The edits under `shared/` affect only its README.
+They distinguish the review and gate revisions and record the follow-up KeyGen review. No sources, tests or build inputs change.
 
 **CR-12 (21 Dec 2026): H-SHA256 after rattle-sha2's SHA-256 proof.** THEOREM.md's assumption
 ledger still gave H-SHA256's source as "Whatever C's rattle-sha2 extension proves. Tested until
