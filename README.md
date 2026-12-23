@@ -25,20 +25,21 @@ anything here.**
 
 ## At a glance
 
-- **What runs.** At the published pins (rattle-cat `c8eff20`, every library taken from its
-  GitHub commit), the phase-1 gate passed its three scenarios, `success`, `deny` and
-  `lost_reply`: 24/24, 17/17 and 20/20 required items crossed by checked code; 6/6, 4/4 and 4/4
-  observed by tested adapter code (the HTTPS and socket items); and 5/5, 3/3 and 4/4 external
-  checks. The evidence is schema v3 at PROFILE revision 7. The gate was reproduced from a fresh
-  clone; no review has read it
-  ([docs/STATUS.md](docs/STATUS.md#the-phase-1-gate-at-the-published-pins)).
-- **The end-to-end theorem is a reviewed argument, not a mechanized proof.** T5 (success),
-  T5-deny and T5-lost are **reviewed, conditional on** the open implementation refinements
-  **R-TLS-HIST** and **R-APP**, and T5-deny also on **R-POLICY**
-  ([docs/THEOREM.md](docs/THEOREM.md#the-theorems)). All three refinements are open.
-- **Its implementation premises are tested only.** Implications I-1, I-2, I-4, I-5, I-6 and I-7
-  are **tested only**, at the final pins (THEOREM.md, CR-9) and in rattle-cat's claims at the
-  published pins. The conclusions hold of the built programme only as far as those premises do.
+- **The latest recorded gate** passed `success`, `deny` and `lost_reply` at rattle-cat
+  `4104c40` on 21 December 2026. Checked code crossed 28/28, 19/19 and 22/22 required items.
+  The tested adapter observed both socket items in every case. External checks passed 5/5,
+  3/3 and 4/4. The evidence uses schema v3 and PROFILE revision 7. The merge to `main`
+  included two more documentation commits in rattle-cat. The gate did not run at that head
+  (`7bac3af`) or against every [merged library revision](docs/STATUS.md#merged-revisions).
+- **End-to-end safety.** T5, T5-deny and T5-lost are reviewed paper arguments conditional
+  on R-TLS-HIST and R-APP. T5-deny also assumes R-POLICY. The
+  [frozen theorem](docs/THEOREM.md#the-theorems) gives the status at the final reviews.
+  The latest gate still reports I-1, I-2 and I-4 through I-7 as **Tested only**.
+- **What changed.** The dispatcher proves policy preservation for each `Ca`, the certificate
+  reply for an authenticated request and the history from a finalize event to the commit.
+  The adapter computes four HTTPS observations with proved contracts. Linking each recorded
+  request to its authentication and the HTTP exchange to the TLS connection remains open.
+  [Proposed revisions](docs/PROPOSALS.md) separate those obligations from the proved parts.
 - **Proved, per library.** Each repository has a proved driver and a claims table whose statuses
   are Proved, Proved given named hypotheses, Reviewed, Tested only and Open. In `shared/`, the
   wrappers' log equations, the demonstrator's two-sided `accept` contract and the DNS-name check
@@ -51,8 +52,8 @@ anything here.**
   [docs/PROFILE.md](docs/PROFILE.md#deviations-from-the-standards).
 - **Review record.** Astra 6.3 (GPT-6.3) reviewed the design, the plans, the libraries and the
   composition. The two final reviews, the re-review and the final consistency check found "Does
-  not conform"; the final check rated the three remaining findings "Partly". No review has read
-  the published pins. Verdicts and dispositions are in [docs/REVIEWS.md](docs/REVIEWS.md).
+  not conform". The final check rated the three remaining findings "Partly". Neither published
+  gate has been reviewed. Verdicts and dispositions are in [docs/REVIEWS.md](docs/REVIEWS.md).
 
 ## Repositories
 
@@ -66,9 +67,9 @@ anything here.**
 | [rattle-http1](https://github.com/mikekelly/rattle-http1) | E | The HTTP/1.1 twin, and the request and response engines |
 | rattle-http (this repository) | programme, F | The frozen documents and the shared crate |
 
-The revisions that the final reviews read (the *final pins*), the published pins at which the
-authoritative gate ran, and each repository's status are in
-[docs/STATUS.md](docs/STATUS.md#published-pins).
+[Programme status](docs/STATUS.md) distinguishes the final reviews' revisions (the *final
+pins*), the first published gate at `c8eff20`, the later gate at `4104c40` and the merged
+revisions of each library.
 
 ## Quick start
 
@@ -116,12 +117,13 @@ A suggested reading order:
 | 3 | [docs/INTERFACES.md](docs/INTERFACES.md) | I0 shared types; I1 signing and verification through a runtime `CryptoLog`, with the three obligations at each crypto boundary; I2 PKI (`ValidatedPeer`); I3 sans-IO engines; I4 ACME model, the five issuance counters and history invariants H1–H12; I5 evidence (schema v3 since CR-10) |
 | 4 | [docs/ACME.md](docs/ACME.md) | Retry and refusal semantics, failure injection points, and newOrder's non-idempotence |
 | 5 | [shared/README.md](shared/README.md) | The I1 crate `rattle_http_shared`: its claims table, the I1 demonstrator and its last result. Its proofs and planted bugs are in [shared/docs/PROOFS.md](shared/docs/PROOFS.md), and its specification review in [shared/docs/SPEC-REVIEW.md](shared/docs/SPEC-REVIEW.md). |
-| 6 | [docs/STATUS.md](docs/STATUS.md) | The programme's status at publication: the revisions the reviews read (history), the published pins and the authoritative gate at them, the PROFILE.md checkout the gate needs, and the list of change rulings CR-1–CR-12 |
+| 6 | [docs/STATUS.md](docs/STATUS.md) | Both gates, merged revisions, review history, the PROFILE.md checkout the gate needs and the list of rulings CR-1–CR-12 |
 | 7 | [docs/REVIEWS.md](docs/REVIEWS.md) | Independent reviews of this package and their dispositions, including the final reviews |
 | 8 | [docs/WORKSTREAMS.md](docs/WORKSTREAMS.md) | Workstreams A, B, C, D1, D2, E and F: scope, milestones, exit criteria, waves and briefs. Change rulings are at the top. |
 | 9 | [docs/CONVENTIONS.md](docs/CONVENTIONS.md) | Repositories, Bazel modules and the pin set, proved drivers, claims tables, planted bugs, build rules, Astra reviews, and the change procedure |
 | 10 | [docs/MANIFEST.md](docs/MANIFEST.md) | Donors, pins, licences, and what may be copied where |
 | 11 | [docs/DECISIONS.md](docs/DECISIONS.md) | The decisions taken on Wave 0's open questions |
+| 12 | [docs/PROPOSALS.md](docs/PROPOSALS.md) | CR-13 (a) and (b) pending ratification, proposed status changes and remaining work |
 
 The documents are the programme's working records, frozen under a change procedure
 ([docs/CONVENTIONS.md](docs/CONVENTIONS.md#changing-a-frozen-document)). For publication, file
@@ -132,12 +134,12 @@ The review run logs that the records name (`astra-…`) are not published.
 
 - [rattle-crypto](https://github.com/mikekelly/rattle-crypto): the index of the proved
   cryptography this programme builds on, and
-  [the method](https://github.com/mikekelly/rattle-crypto#the-method) whose kind of evidence
+  [the method](https://github.com/mikekelly/rattle-crypto/blob/8b8fcf9092ea540a9a393321814043a8d1351d9a/docs/METHOD.md) whose kind of evidence
   every boundary here carries.
 - [rattle-mldsa](https://github.com/mikekelly/rattle-mldsa) and
   [rattle-sha3](https://github.com/mikekelly/rattle-sha3): the shared crate's dependencies. The
   programme's pin set of 20 December is in [docs/CONVENTIONS.md](docs/CONVENTIONS.md#pin-set),
-  and the published pins are in [docs/STATUS.md](docs/STATUS.md#published-pins).
+  and the later gate pins are in [docs/STATUS.md](docs/STATUS.md#merged-revisions).
 - The programme's repositories, listed [above](#repositories).
 
 ## License

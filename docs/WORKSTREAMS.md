@@ -10,6 +10,25 @@ CONVENTIONS.
 
 Newest first. Each entry names the document, the section, and the workstreams that must act.
 
+**CR-13 proposal (23 Dec 2026, pending ratification).** F's gate at rattle-cat `4104c40`
+uses two changes since CR-11. The [proposal and evidence](PROPOSALS.md#cr-13) cover only
+these changes. CR-12 remains the last ruling.
+
+1. **(a) INTERFACES.md I5 and THEOREM.md “Boundaries and scenario coverage” (F, E, D2).**
+   Allow the four HTTPS items to count as checked because proved functions now compute
+   their observations under functional contracts. Keep both socket items with the tested
+   adapter.
+2. **(b) INTERFACES.md I5, failure records (F, D2).** Use D2's proved failure origin within
+   schema v3's existing values, including a known endpoint with an unknown category.
+
+[Status revisions](PROPOSALS.md#proposed-status-changes) for THEOREM.md, INTERFACES.md I2
+and I4 and CONVENTIONS.md's pin set are proposed separately for A, B, C, D1, D2, E and F.
+No frozen text or schema has been changed for either proposal.
+
+**CR-3 notice (23 Dec 2026, B, C, D2 and F).** The only planned edit under `shared/` is
+to the README's “Last result” paragraph. It distinguishes the final reviews' revision from
+the later gate pin. No sources, tests or build inputs change.
+
 **CR-12 (21 Dec 2026): H-SHA256 after rattle-sha2's SHA-256 proof.** THEOREM.md's assumption
 ledger still gave H-SHA256's source as "Whatever C's rattle-sha2 extension proves. Tested until
 then." C's extension is proved and published: rattle-sha2's `main` has one-shot SHA-256 since
