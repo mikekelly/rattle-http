@@ -27,7 +27,7 @@ This is research code. It has no security audit, constant-time guarantee or secr
 ## What passed
 
 The [CAT gate](docs/STATUS.md#latest-recorded-gate)
-used the published ML-DSA verification and TLS handshake input proofs. The launcher
+used the TLS completion, HTTP stream and ML-DSA KeyGen proofs. The launcher
 checked the build manifest, the two executables and the evidence from each run.
 The two socket observations in each case come from tested adapter code.
 
@@ -39,11 +39,11 @@ The two socket observations in each case come from tested adapter code.
 
 ## What remains open
 
-Two [provider proofs](docs/STATUS.md#provider-proofs-on-23-december) followed
-the CAT gate at `7a95078`. Over runs of its step contracts, TLS now matches
-received handshake messages to the transcript and secrets at completion for
-both roles. For successful encodings, HTTP/1.1 proves request and response
-association given the loop invariants and prefix delivery of acknowledged bytes
+The [provider proofs](docs/STATUS.md#provider-proofs-on-23-december) cover both
+roles. Under the TLS step contracts, the received handshake messages match the
+transcript and secrets at completion. CAT now proves the order of application
+bytes within each input batch. Its paired exchange theorem assumes the histories,
+successful encodings, HTTP invariants and prefix delivery of acknowledged bytes
 in both directions.
 
 The [composition theorem](docs/THEOREM.md) still requires linking those runs and
@@ -52,8 +52,9 @@ has to account for the queued outbound handshake records. The dispatcher proves
 policy preservation within a single `Ca`. Preserving the launched CA policy
 across the driver loop remains open.
 
-ML-DSA-65 and ML-DSA-87 verification are proved against a bounded specification.
-Key generation and signing remain tested at the top level. Whether a run makes
+ML-DSA-65 and ML-DSA-87 key generation and verification are proved against the
+bounded FIPS 204 specification. Signing terminates and enforces the key policy,
+but the proof still leaves the choice of candidate open. Whether a run makes
 progress is also tested. The [profile](docs/PROFILE.md#deviations-from-the-standards) covers a
 single TLS suite and group, simulated challenge validation and no revocation.
 
@@ -84,7 +85,7 @@ This repository's only code is the shared crate and its demonstrator. To run the
 scenario, go to [rattle-cat](https://github.com/mikekelly/rattle-cat).
 
 **For the CAT gate**, the launcher reads PROFILE revision 7 from a sibling
-rattle-http checkout at the exact `rattle_http_shared` pin. For CAT `7a95078`,
+rattle-http checkout at the exact `rattle_http_shared` pin. For CAT `99b1144`,
 use a separate clone beside rattle-cat and run
 
 ```sh
