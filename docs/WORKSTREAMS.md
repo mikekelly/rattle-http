@@ -10,6 +10,13 @@ CONVENTIONS.
 
 Newest first. Each entry names the document, the section, and the workstreams that must act.
 
+**CR-14 (23 December 2026, F).** The focused Astra recheck at `935ce40`
+found that INTERFACES I4 still extended `quiet` to all boundary items and
+listed dropped refusal isolation as open. F proposed narrowing the statement
+to the five fields in `Crossed` and citing `refusal` and `isolated` separately.
+Approved and applied in I4. The driver's `ca:dispatch` observation remains
+independent. No code, contract, schema or claim label changed.
+
 **CR-13 (23 December 2026).** The programme coordinator accepts the two
 [proposed corrections](PROPOSALS.md#cr-13) to the evidence description. These
 document behaviour already present at rattle-cat `4104c40`. They preserve the

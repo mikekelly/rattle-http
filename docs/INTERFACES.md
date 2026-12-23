@@ -1,5 +1,8 @@
 # Frozen interfaces I0–I5
 
+**CR-14, 23 December 2026.** I4 distinguishes refusal isolation and success
+observations from the driver reporting a dispatch.
+
 **23 December 2026. CR-13 (a) and (b) applied.** I5 records the four checked HTTPS
 observations and TLS failure origins within schema v3. Separately, I2 records the
 issuer-key premise of `assemble` and the scope of the PKI contracts at `c397699`.
@@ -621,15 +624,28 @@ deliverable is that table, reviewed by Astra.
      newAccount), then the signature;
   4. the typed payload decode.
 
-  The ordered error table is in ACME.md. **What is proved (CR-10).** A refusal returned as
-  `Response(_, Refused _)` leaves A's state, the signer, the configuration and the transition
-  counter unchanged (`refused`), and that path crosses no boundary item (`quiet`, as do the
-  directory, newNonce and an injected fault). Credit is ordered: CSR verification and
-  transitions are credited only after authentication (`ordered`). Every returned
-  non-directory response has exactly one `Replay-Nonce` field (a field count). **Open:** that
-  every authentication refusal, `Dropped` after a failed nonce draw included, reaches no
-  transition, the nonce value's relation to the issued nonce, and the full dispatch trace (the
-  dispatcher run invariant, rattle-cat README).
+  The ordered error table is in ACME.md. **Refusals and observations (CR-14).**
+  The [dispatcher](https://github.com/mikekelly/rattle-cat/blob/7a950787720672963852f5cff30d10b5f2831150/app/dispatch/src/lib.rt)
+  records five `Crossed` fields per dispatch. These are `authenticated`,
+  `csr_verified`, `transitions`, `signer_runs` and `leaves`.
+
+  - **Proved.** For a returned `Response` on the `Refused`, `Directory` or `NewNonce`
+    path, `quiet` gives two false flags and three zero counts. `quiet_fault` gives
+    the same result for `Faulted`. CSR verification and transitions are credited
+    only after authentication (`ordered`).
+  - **Proved.** A recorded authentication refusal implies those five values
+    (`refusal`). With authentication false, `isolated` gives an empty transition
+    call trace, an unchanged core (ACME state, signer and configuration) and an
+    unchanged transition counter. This includes a refusal whose response was
+    dropped after a failed nonce draw. A `Dropped` result alone says nothing
+    about whether authentication succeeded or transitions took place.
+  - **Driver observation.** The [CA driver](https://github.com/mikekelly/rattle-cat/blob/7a950787720672963852f5cff30d10b5f2831150/app/ca/src/main.rs)
+    records `ca:dispatch` when it dispatches the request, independently of the
+    outcome. This observation gives no credit for authentication or signing.
+  - **Remaining scope.** The one `Replay-Nonce` field on a returned non-directory
+    response is proved. Its value's relationship to the issued nonce, the clock
+    call history and the link from model requests across the run to the
+    dispatches that authenticated them remain open.
 - **The dispatcher.** It produces exactly one logical response per dispatch, with one
   finalization path that adds `Replay-Nonce`.
 - **The signer.**
