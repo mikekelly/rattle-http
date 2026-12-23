@@ -140,6 +140,9 @@ The documents are the programme's working records, frozen under a change procedu
 paths and build-machine details were removed from them; no claim, ruling or result was changed.
 The review run logs that the records name (`astra-…`) are not published.
 
+The [HTTP/2 and HTTP/3 proposal](docs/HTTP-VERSIONS.md) outlines a phase 2
+health exchange over HTTP/2 and a separate QUIC stream model for HTTP/3.
+
 ## Related projects
 
 - [rattle-crypto](https://github.com/mikekelly/rattle-crypto): the index of the proved
