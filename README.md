@@ -17,13 +17,16 @@ in the sibling repositories listed below. This repository holds what they share:
   signing, verification and key generation of the programme goes;
 - [`tools/slice-lock`](tools/slice-lock), an optional build helper.
 
-**Research code.** The 23 December integration gate passed all three scenarios.
-Full programme conformance remains open. This implementation has no security audit,
-constant-time guarantee or secret erasure.
+**Status, 23 December 2026.** All three integration scenarios passed. Independent
+[follow-up reviews](docs/REVIEWS.md#cr-13-consistency-review-23-december-2026)
+closed the three outstanding findings from the December 21 consistency check.
+Full programme conformance remains open.
+
+This is research code. It has no security audit, constant-time guarantee or secret erasure.
 
 ## What passed
 
-The [CAT gate](https://github.com/mikekelly/rattle-cat/blob/7a950787720672963852f5cff30d10b5f2831150/MODULE.bazel)
+The [CAT gate](docs/STATUS.md#latest-recorded-gate)
 used the published ML-DSA verification and TLS handshake input proofs. The launcher
 checked the build manifest, the two executables and the evidence from each run.
 The two socket observations in each case come from tested adapter code.
@@ -44,14 +47,15 @@ The [evidence record](docs/STATUS.md) distinguishes those obligations from the
 four HTTPS observations now computed by checked functions.
 
 ML-DSA-65 and ML-DSA-87 verification are proved against a bounded specification.
-Key generation and signing remain tested at the top level. Progress also relies
-on tests. The [profile](docs/PROFILE.md#deviations-from-the-standards) covers a
+Key generation and signing remain tested at the top level. Whether a run makes
+progress is also tested. The [profile](docs/PROFILE.md#deviations-from-the-standards) covers a
 single TLS suite and group, simulated challenge validation and no revocation.
 
-**Review history.** The December 20–21 independent reviews returned “Does not
-conform” for the revisions they examined. The [review record](docs/REVIEWS.md)
-and [change rulings](docs/WORKSTREAMS.md) trace the findings and fixes.
-A passing gate alone cannot establish programme-wide conformance.
+**Review history.** The December 20–21 reviews returned “Does not conform”
+for the revisions they examined. The December 23 checks closed the findings
+on success observations (C3), dispatcher claims (C6) and evidence versioning.
+They covered those findings only. See the [verdicts](docs/REVIEWS.md#cr-14-follow-up-23-december-2026)
+and [change rulings](docs/WORKSTREAMS.md).
 
 ## Repositories
 
@@ -116,7 +120,7 @@ A suggested reading order:
 | 3 | [docs/INTERFACES.md](docs/INTERFACES.md) | I0 shared types; I1 signing and verification through a runtime `CryptoLog`, with the three obligations at each crypto boundary; I2 PKI (`ValidatedPeer`); I3 sans-IO engines; I4 ACME model, the five issuance counters and history invariants H1–H12; I5 evidence (schema v3 since CR-10) |
 | 4 | [docs/ACME.md](docs/ACME.md) | Retry and refusal semantics, failure injection points, and newOrder's non-idempotence |
 | 5 | [shared/README.md](shared/README.md) | The I1 crate `rattle_http_shared`: its claims table, the I1 demonstrator and its last result. Its proofs and planted bugs are in [shared/docs/PROOFS.md](shared/docs/PROOFS.md), and its specification review in [shared/docs/SPEC-REVIEW.md](shared/docs/SPEC-REVIEW.md). |
-| 6 | [docs/STATUS.md](docs/STATUS.md) | Gate results, merged revisions, review history, the PROFILE.md checkout and rulings CR-1–CR-13 |
+| 6 | [docs/STATUS.md](docs/STATUS.md) | Gate results, merged revisions, review history, the PROFILE.md checkout and rulings CR-1–CR-14 |
 | 7 | [docs/REVIEWS.md](docs/REVIEWS.md) | Independent reviews of this package and their dispositions, including the final reviews |
 | 8 | [docs/WORKSTREAMS.md](docs/WORKSTREAMS.md) | Workstreams A, B, C, D1, D2, E and F: scope, milestones, exit criteria, waves and briefs. Change rulings are at the top. |
 | 9 | [docs/CONVENTIONS.md](docs/CONVENTIONS.md) | Repositories, Bazel modules and the pin set, proved drivers, claims tables, planted bugs, build rules, Astra reviews, and the change procedure |

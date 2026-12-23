@@ -9,6 +9,11 @@ reviews examined. The [CR-13 decisions](PROPOSALS.md) align the HTTPS and TLS
 observations with the gate. The [composition theorem](THEOREM.md) keeps the
 existing implication labels and run-level hypotheses.
 
+**Independent checks.** The [CR-13 review](REVIEWS.md#cr-13-consistency-review-23-december-2026)
+closed C3 and evidence versioning. The [CR-14 follow-up](REVIEWS.md#cr-14-follow-up-23-december-2026)
+closed C6 after I4 was corrected. That resolves all three remaining findings of
+the December 21 consistency check. Programme-wide conformance remains open.
+
 ## Latest recorded gate
 
 At 06:12 UTC on 23 December the launcher exited 0 at rattle-cat
@@ -38,6 +43,12 @@ ML-DSA Verify now matches its bounded twin for both parameter sets. KeyGen and
 Sign remain tested only as whole operations. The TLS engine accounts for
 consumed handshake bytes through completion under its stated conditions.
 Relating those bytes to the completion witness and the outbound flights remains open.
+
+The gate ran again at the CAT documentation revisions `2b00af4` and
+[`09ac44d`](https://github.com/mikekelly/rattle-cat/commit/09ac44d5d7b5efbb2f8d0d1a5017668f26609f56)
+with identical counts and executable hashes. All nine v3 records from these
+three runs passed the validator. The later archives are `2026-12-23T061848Z`
+and `2026-12-23T062004Z`.
 
 The local archive `acceptance/archive/2026-12-23T061253Z` contains the report,
 three evidence records, manifest and build log. The build used Rattle `3237c14`,
@@ -218,7 +229,7 @@ The claims carry R-POLICY on T5-deny and I-D.
 
 ## Change rulings
 
-| Ruling | Time (UTC, 20 Dec) | What |
+| Ruling | Time (UTC, 20 Dec unless specified) | What |
 |---|---|---|
 | CR-1 | 17:32 | E-CR1–E-CR3, B-CR1–B-CR8, F-CR1–F-CR4 and A-CR1 approved as built; H-TAKEONCE; PROFILE revision 5 |
 | CR-2 | 17:50 | A-CR2 (D-A6, lifetimes) and A-CR3 (the orders list) |
@@ -233,7 +244,8 @@ The claims carry R-POLICY on T5-deny and I-D.
 | CR-11 | 00:07 (21 Dec) | The final check: success observations split into proved and tested only; R-POLICY propagated; `quiet` narrowed; schema v3 amended before release; one final gate |
 | CR-12 | 21 Dec 2026 | THEOREM.md's H-SHA256: rattle-sha2 proves one-shot SHA-256 against its twin for inputs of at most 2^61 − 1 bytes; the twin is reviewed against FIPS 180-4 |
 | CR-13 | 23 Dec 2026 | Four checked HTTPS observations, two tested sockets, TLS failure origins in schema v3 and updated evidence at the published pins |
+| CR-14 | 23 Dec 2026 | Distinguish the driver reporting dispatch from the five success fields and record refusal isolation in I4. |
 
 The [CAT](https://github.com/mikekelly/rattle-cat/blob/7a950787720672963852f5cff30d10b5f2831150/docs/REVIEWS.md)
 and [JOSE](https://github.com/mikekelly/rattle-jose/blob/b27da05593de6283475845f15c19329fea1dbbf4/docs/REVIEWS.md)
-records acknowledge CR-12. CAT also records CR-13.
+records acknowledge CR-12. CAT also records CR-13 and CR-14.

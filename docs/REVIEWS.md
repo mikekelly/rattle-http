@@ -378,3 +378,48 @@ bump and change record are present, and the archived passes correctly record PRO
 required exactly 6. The should-fixes (I-L, `ClientTls`, the enrollment timeout, D-T9) are
 corrected; no dispatcher postcondition was weakened. **Disposition:** CR-11 (WORKSTREAMS.md),
 the last consistency round before publication. **Not re-reviewed.**
+
+## CR-13 consistency review, 23 December 2026
+
+Astra 6.3 (high) independently rechecked the three “Partly” findings from
+`astra-final-check`. This was a headless, read-only review of the hub at
+`935ce40`, [CAT at `7a95078`](https://github.com/mikekelly/rattle-cat/commit/7a950787720672963852f5cff30d10b5f2831150),
+its pinned libraries and archive `2026-12-23T061253Z`. The reviewer read the
+report, manifest, build log and all three merged v3 records. The review log
+`astra-cr13-consistency` is kept outside the repositories.
+
+| Finding | Verdict at `935ce40` | Evidence |
+|---|---|---|
+| C3, success observations | Resolved | I5 and THEOREM distinguish four checked HTTPS observations from the two tested socket items. Signer credit requires a successful production. |
+| C6, dispatcher claims | Partly resolved | R-POLICY appears on I-D and T5-deny throughout, including all three archived claim sets. The CAT README no longer overstates `quiet`. I4 still said an authentication refusal crossed no boundary and left isolation of dropped refusals open. |
+| Evidence versioning | Resolved | The launcher checks the pinned PROFILE. The v3 schema permits revisions 1–999, and the cases require the actual revision. All three archived records carry revision 7. |
+
+All 28 claims per case agreed with the matrix. The reviewer also checked the
+CR-13 failure-origin table against source. The gate's failure arrays were empty,
+so those runs did not exercise the mapping. The review found no corresponding
+weakening of the dispatcher contract. [CR-14](WORKSTREAMS.md) corrects I4.
+
+## CR-14 follow-up, 23 December 2026
+
+**C6 resolved.** Astra 6.3 (high) independently rechecked I4 at
+[`f6c3823`](https://github.com/mikekelly/rattle-http/commit/f6c3823e5e05733acb72f03e5d63e4cae16db6ad)
+against [CAT `09ac44d`](https://github.com/mikekelly/rattle-cat/commit/09ac44d5d7b5efbb2f8d0d1a5017668f26609f56).
+The headless, read-only follow-up confirmed both corrections.
+
+- `quiet` and `quiet_fault` describe the five `Crossed` fields on their respective paths.
+  The driver independently records `ca:dispatch` before examining the outcome.
+  Authentication and signing credit depend on their own observations.
+- A recorded authentication refusal leaves the transition trace empty, the core
+  unchanged and the transition counter unchanged. This includes a failed nonce
+  draw after refusal. A dropped response alone does not establish a refusal.
+
+The differences from hub `935ce40` and CAT `7a95078` were documentation only.
+The reviewer compared the original archive with `2026-12-23T061848Z` at CAT
+`2b00af4`. Policies, counters, transitions, observations and claims agreed.
+R-POLICY applied to exactly T5-deny and I-D. The review log `astra-cr14-c6`
+is kept outside the repositories.
+
+**Scope.** The two checks close C3, C6 and evidence versioning, the three findings
+left partly resolved by `astra-final-check`. They do not issue a programme-wide
+verdict. The [open implementation refinements](THEOREM.md#assumption-ledger)
+and remaining nonce, clock and driver obligations stand.
