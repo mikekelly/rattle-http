@@ -39,12 +39,18 @@ The two socket observations in each case come from tested adapter code.
 
 ## What remains open
 
-The [composition theorem](docs/THEOREM.md) still depends on linking the TLS
-handshake records to the transcript and keys, associating the authenticated bytes
-with the right HTTP exchange, and preserving the launched CA policy across the
-driver loop. The dispatcher proves policy preservation within a single `Ca`.
-The [evidence record](docs/STATUS.md) distinguishes those obligations from the
-four HTTPS observations now computed by checked functions.
+Two [provider proofs](docs/STATUS.md#provider-proofs-on-23-december) followed
+the CAT gate at `7a95078`. Over runs of its step contracts, TLS now matches
+received handshake messages to the transcript and secrets at completion for
+both roles. For successful encodings, HTTP/1.1 proves request and response
+association given the loop invariants and prefix delivery of acknowledged bytes
+in both directions.
+
+The [composition theorem](docs/THEOREM.md) still requires linking those runs and
+byte streams to each actual connection and its application exchange. TLS also
+has to account for the queued outbound handshake records. The dispatcher proves
+policy preservation within a single `Ca`. Preserving the launched CA policy
+across the driver loop remains open.
 
 ML-DSA-65 and ML-DSA-87 verification are proved against a bounded specification.
 Key generation and signing remain tested at the top level. Whether a run makes

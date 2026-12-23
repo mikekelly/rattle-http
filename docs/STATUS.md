@@ -42,7 +42,8 @@ The other nine library revisions are the 21 December merge commits below.
 ML-DSA Verify now matches its bounded twin for both parameter sets. KeyGen and
 Sign remain tested only as whole operations. The TLS engine accounts for
 consumed handshake bytes through completion under its stated conditions.
-Relating those bytes to the completion witness and the outbound flights remains open.
+At that pin, the link to the completion witness and the correspondence of
+outbound flights with the queue were open.
 
 The gate ran again at the CAT documentation revisions `2b00af4` and
 [`09ac44d`](https://github.com/mikekelly/rattle-cat/commit/09ac44d5d7b5efbb2f8d0d1a5017668f26609f56)
@@ -64,6 +65,41 @@ ML-DSA `6982375`. They had the same counts and executable hashes. The
 [21 December gate at `4104c40`](https://github.com/mikekelly/rattle-cat/blob/7bac3af29dd147206498ecc2ccd4d36a6764db5d/docs/HANDOFF.md)
 had the same counts with different executables. Its 13:32 UTC run used TLS
 `d565eac` and the original PROFILE checkout at `bfbd2d4`.
+
+## Provider proofs on 23 December
+
+These revisions followed the gate at CAT `7a95078`. R-TLS-HIST and R-APP
+remain open under the [composition theorem](THEOREM.md).
+
+**TLS.** At [`0d2f9d0`](https://github.com/mikekelly/rattle-tls/blob/0d2f9d09ba5c476b54324fcb0685ec69680bab20/docs/CLAIMS.md),
+`handshake-run` covers runs of the step contracts for either role from its
+initial phase, empty reassembler and plaintext read epoch through completion.
+Each step starts with the handshake incomplete and
+leaves the engine running with the write side open. One list of message segments
+accounts for the received handshake content of the consumed records and the
+transcript extension. The single completion uses that same decomposition for
+its facts, log and secrets. The reassembler is empty at completion.
+
+R-TLS-HIST still needs the adapter to establish such a run for each concrete
+client connection. The record split, flags and key resets remain existential.
+The local transcript entries still need to match the outbound
+handshake records queued in order under the right epochs. An exact functional
+twin of `step` also remains open.
+
+**HTTP/1.1.** At [`4f92740`](https://github.com/mikekelly/rattle-http1/blob/4f9274000793f3510a10e2b1c306f7c9340f4b89/docs/CLAIMS.md),
+under the read invariants, a parse decision leaves the unconsumed part of the
+last chunk followed by every later byte, even on refusal. For successful
+encodings, [`stream-exchange`](https://github.com/mikekelly/rattle-http1/blob/4f9274000793f3510a10e2b1c306f7c9340f4b89/docs/HANDOFF.md#stopping-after-one-message)
+assumes both read invariants at server dispatch and client decision, the server
+write invariant for that method and prefix delivery of acknowledged bytes in
+each direction. Both messages are then fully acknowledged and consumed. Every
+matching partition dispatches the submitted request once and delivers the
+corresponding response once, with the HEAD rule. This excludes the fallback 500.
+
+For R-APP the adapter must preserve the invariants through the connection loop,
+match ordered TLS `AppData` and accepted sends to HTTP input and output on that
+same connection, and link the request and chosen response to the application.
+The client stream starts at submit, so earlier bytes need separate accounting.
 
 ## Merged revisions
 
